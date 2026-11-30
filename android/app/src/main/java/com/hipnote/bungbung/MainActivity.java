@@ -26,6 +26,16 @@ public class MainActivity extends Activity {
  }
  private boolean pageReady=false;
  private boolean softwareRendering=false;
+ private boolean resumed=false;
+ private void syncDebugForeground(){
+  if(BuildConfig.DEBUG && pageReady && web!=null &&
+     getIntent().getBooleanExtra("qa_parked_motion",false)){
+   web.evaluateJavascript("window.__bungbungDebugForeground="+resumed+
+       ";window.dispatchEvent(new Event('bungbung-debug-foreground'));",null);
+  }
+ }
+ @Override protected void onResume(){super.onResume();resumed=true;syncDebugForeground();}
+ @Override protected void onPause(){resumed=false;syncDebugForeground();super.onPause();}
  private JSONObject pendingSimulation;
  private void acceptSimulation(Intent intent){
   if(!BuildConfig.DEBUG || intent==null || !"com.hipnote.bungbung.SIMULATE".equals(intent.getAction()))return;
@@ -82,6 +92,7 @@ public class MainActivity extends Activity {
       }
       web.evaluateJavascript("document.body.classList.toggle('render-compat',"+softwareRendering+");var badge=document.getElementById('render-build')||document.createElement('span');badge.id='render-build';badge.textContent='UI r5 · "+BuildConfig.BUILD_REVISION+" · SDK · "+(softwareRendering?"호환 렌더링":"기본 렌더링")+"';document.querySelector('.app-demo-bar').appendChild(badge);",null);
      }
+     syncDebugForeground();
      sendVehiclePackets(null);
      deliverSimulation();}
    }

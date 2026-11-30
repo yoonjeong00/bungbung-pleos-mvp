@@ -278,3 +278,44 @@ body:not(.android-app) .drive-message>span{white-space:nowrap}
 .toto-overlay{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size}
 .toto-overlay>.room-visual{position:absolute;top:50%;left:50%;width:max(100cqw,150cqh);aspect-ratio:3/2;transform:translate(-50%,-50%)}
 .room-stage:has(>.toto-overlay)>.room-distance{z-index:1}
+
+.tg-scene{position:relative;overflow:hidden;border-radius:20px;aspect-ratio:3/2;width:100%;isolation:isolate;background:#efedef}
+.tg-layers,.tg-room{position:absolute;inset:0;height:100%;width:100%}
+.tg-room{object-fit:contain}
+.tg-pet,.tg-egg{position:absolute;object-fit:contain;bottom:17%;left:65%;translate:-50% 0;transform-origin:50% 94%}
+.tg-egg{width:17%;height:33%;animation:tg-shell 4.8s ease-in-out both}
+.tg-crack{stroke-dasharray:190;stroke-dashoffset:190;animation:tg-crack .7s 1.2s ease-out forwards}
+.tg-pet{z-index:2;width:25%;height:54%}
+.tg-before{animation:tg-before 1.65s ease-in both}
+.tg-after{animation:tg-hello 4.8s ease-in-out both}
+.tg-child .tg-after{animation-duration:4s}
+.tg-glow{z-index:3;position:absolute;left:65%;bottom:5%;width:58%;height:78%;translate:-50% 0;border-radius:50%;background:radial-gradient(ellipse at 50% 68%,#fffdf5 0%,#fff1be 18%,#ffe4a37a 38%,transparent 66%);mix-blend-mode:screen;animation:tg-light 2s 1s both;pointer-events:none}
+.tg-child .tg-glow{animation-delay:.35s}
+.tg-confetti{position:absolute;left:65%;top:55%;z-index:1;pointer-events:none}
+.tg-confetti i{position:absolute;width:8px;height:5px;border-radius:2px;background:var(--c);opacity:0;animation:tg-confetti 1.55s calc(1.6s + var(--d)) ease-out both}
+@keyframes tg-crack{to{stroke-dashoffset:0}}
+@keyframes tg-shell{0%,7%{transform:none}13%{transform:rotate(-4deg)}21%{transform:rotate(5deg)}27%{transform:rotate(-6deg)}32%{transform:rotate(5deg)}39%,43%{transform:none;opacity:1}50%,100%{opacity:0}}
+@keyframes tg-before{0%,45%{opacity:1;transform:none}75%{opacity:1;transform:scale(1.02)}100%{opacity:0}}
+@keyframes tg-light{0%,18%,100%{opacity:0;transform:scale(.8)}54%{opacity:.82;transform:scale(1.12)}}
+@keyframes tg-hello{0%,43%{opacity:0;transform:scale(.9)}52%{opacity:1;transform:scale(1.01)}64%{transform:rotate(-2deg) translateY(-3%)}72%{transform:rotate(2.5deg)}80%{transform:rotate(-1.6deg) translateY(-2%)}88%,100%{opacity:1;transform:none}}
+@keyframes tg-confetti{0%{opacity:0;transform:none}14%{opacity:.9}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+/* Scene spans the right HMI panel; the separate status rail and dock are untouched. */
+.tg-panel{position:relative;isolation:isolate;min-height:0;overflow:hidden}
+.tg-panel .tg-scene{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;container-type:size}
+.tg-panel .tg-layers{inset:auto;left:50%;top:63%;width:max(100cqw,150cqh);height:auto;aspect-ratio:3/2;transform:translate(-50%,-63%)}
+.tg-caption,.tg-actions{position:absolute;z-index:1;left:clamp(18px,3.1cqw,48px);right:clamp(18px,3.1cqw,48px)}
+.tg-caption{top:clamp(15px,2.5cqw,36px);color:#161d2d;pointer-events:none}
+.tg-caption h1{margin:7px 0 0;font-size:clamp(22px,3cqw,43px);line-height:1.12;letter-spacing:-.055em;text-shadow:0 1px 12px #fff,0 1px 5px #fff}
+.tg-kicker{display:inline-flex;align-items:center;gap:.45em;padding:.32em .72em;border-radius:999px;background:#fffffff0;color:#3a4564;font-size:clamp(12px,1.25cqw,17px);font-weight:700}
+.tg-actions{bottom:clamp(14px,2.1cqw,30px);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tg-button{cursor:pointer;min-height:44px;padding:8px 14px;border:1px solid #ffffffad;border-radius:999px;background:#fffffff5;color:#182442;font-size:clamp(12px,1.25cqw,17px);font-weight:700;line-height:1.25;box-shadow:0 2px 8px #15214025}
+.tg-next{background:#2448ed;color:white;border-color:transparent}
+.tg-button:focus-visible{outline:3px solid #152756;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.tg-scene *{animation:none!important}.tg-scene :is(.tg-egg,.tg-before,.tg-glow,.tg-confetti){display:none}}
+.tg-native{position:fixed;z-index:20;padding:0;margin:0}.tg-native[hidden]{display:none}.tg-native .tg-actions button{min-height:48px}.tg-entry{display:flex;gap:6px;flex-wrap:wrap}.tg-entry button:disabled{opacity:.45}
+/* Keep the QA text and control in the same paint layer on the emulator WebView. */
+.tg-native .tg-caption{left:28px;right:auto;top:22px;padding:8px;width:fit-content;max-width:calc(100% - 56px);contain:layout paint;pointer-events:auto}
+.tg-native .tg-caption h1{font-size:clamp(23px,3vw,32px);line-height:1.2;letter-spacing:normal;text-shadow:none;margin:8px 0 0}
+.tg-native .tg-kicker,.tg-native .tg-native-actions button{font-family:sans-serif;font-size:14px;letter-spacing:normal}
+.tg-native .tg-native-actions{margin-top:14px}
+.tg-native .tg-native-actions button{display:inline-grid;place-items:center;min-width:112px;min-height:48px}
