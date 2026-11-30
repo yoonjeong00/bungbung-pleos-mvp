@@ -1,9 +1,11 @@
+import {stages} from './logic.js?v=20261128-motion-r1';
 // Presentation only: use the existing event queue, never create or acknowledge events here.
-export function growthEventMotion({event,state,preview,realOdo,distanceHold}){
+export function growthEventMotion({event,state,preview,live,distanceHold}){
  if(preview||!state||state.activeEvent!==event)return null;
  if(event==='birth'&&state.onboardingComplete===false)return 'hatch';
+ // The milestone is already trusted and saved; ODO may still be loading after restart.
  if(event==='growth'&&state.activeEventData?.stage===2&&state.ackStage===1&&
-    realOdo===true&&distanceHold===false)return 'child';
+    live===true&&Number.isFinite(state.realBaseOdo)&&state.maxDistanceKm>=stages[2].km&&distanceHold===false)return 'child';
  return null;
 }
 

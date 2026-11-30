@@ -41,7 +41,7 @@ let nativeMotion=nativePreviewAllowed();
 let growthOverlay=null,growthAnchor=null,returnFocus=null,renderedEvent=null,loadedGrowthArt=false,growthArtAttempt=null;
 const automaticGrowth=new AutomaticGrowthMotion();
 const growthCue=()=>growthEventMotion({event:renderedEvent,state:s,preview:previewEvent,
- realOdo:s.realBaseOdo!==null&&originOf(v,'odometerKm')==='real'&&readValue(v,'odometerKm')!==null,distanceHold:d.distanceHold});
+ live:isLive(),distanceHold:d.distanceHold});
 function preloadGrowthArt(){
  if(!nativeMotion||growthArtAttempt)return;
  growthArtAttempt=Promise.all(['room.jpg','stage1.webp','stage2.webp'].map(name=>{

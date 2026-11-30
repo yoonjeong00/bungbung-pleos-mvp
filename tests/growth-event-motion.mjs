@@ -28,10 +28,10 @@ test('child cue uses an earned stage 2 event after Park and rejects demo or held
  put({gear:'P'});d=advance(s,d,provider.value);
  const event=takeEvent(s,d);
  assert.equal(event,'growth');assert.equal(s.activeEventData.stage,2);
- assert.equal(growthEventMotion({event,state:s,realOdo:true,distanceHold:false}),'child');
- assert.equal(growthEventMotion({event,state:s,realOdo:false,distanceHold:false}),null);
- assert.equal(growthEventMotion({event,state:s,realOdo:true,distanceHold:true}),null);
- assert.equal(growthEventMotion({event,state:s,realOdo:true,distanceHold:false,preview:'growth'}),null);
+ assert.equal(growthEventMotion({event,state:s,live:true,distanceHold:false}),'child');
+ assert.equal(growthEventMotion({event,state:s,live:false,distanceHold:false}),null);
+ assert.equal(growthEventMotion({event,state:s,live:true,distanceHold:true}),null);
+ assert.equal(growthEventMotion({event,state:s,live:true,distanceHold:false,preview:'growth'}),null);
  assert.equal(s.realBaseOdo,65000);
  assert.equal(s.ackStage,1,'the presentation never acknowledges or saves');
 });

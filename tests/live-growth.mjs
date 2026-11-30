@@ -36,12 +36,13 @@ test('first parked hatch anchors actual ODO, restart at same reading earns zero,
  f.put('odometerKm',65732);assert.equal(f.step().event,null);assert.equal(f.s.maxDistanceKm,300);
  assert.deepEqual(f.s.queuedEvents,['growth']);
  const persisted=JSON.parse(f.blob);assert(!f.blob.includes('65732'));assert.equal(persisted.vehicleSnapshot,null);
- f=setup(persisted);f.signals('N',false);f.put('odometerKm',65732);assert.equal(f.step().event,null);
+ f=setup(persisted);f.signals('N',false);assert.equal(f.step().event,null);
  f.signals('R',false);assert.equal(f.step().event,null);
  f.signals('P',true);assert.equal(f.step().event,null);
  f.signals('P',false);({d,event}=f.step());assert.equal(event,'growth');
  assert.equal(f.s.activeEventData.stage,2);assert.equal(f.s.ackStage,1);
- const start=growthEventMotion({event,state:f.s,realOdo:true,distanceHold:d.distanceHold});
+ assert.equal(f.provider.value.odometerKm,null,'earned cue must not wait for another odometer read after restart');
+ const start=growthEventMotion({event,state:f.s,live:true,distanceHold:d.distanceHold});
  assert.equal(start,'child');
  const auto=new AutomaticGrowthMotion();
  assert.equal(auto.play(start,true,()=>true),true);
