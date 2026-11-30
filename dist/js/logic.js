@@ -12,7 +12,7 @@ export function stageForDistance(km){
  for(let i=1;i<stages.length;i++)if(km>=stages[i].km)stage=i;
  return stage;
 }
-export const initial=()=>({petName:'토토',onboardingComplete:false,baseOdo:10000,hat:'none',badges:[],badgeEarnedAt:{},items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
+export const initial=()=>({petName:'토토',onboardingComplete:false,baseOdo:10000,realBaseOdo:null,realCarryKm:0,hat:'none',badges:[],badgeEarnedAt:{},items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
 const limits={odometerKm:[0,999999],tripDistanceKm:[0,2000],tripTimeMin:[0,1440],rangeRemainingKm:[0,1500],outsideTempC:[-40,60]};
 // How long a real (bridge) value stays valid without a new successful read (VEHICLE_BRIDGE_CONTRACT.md 0장).
 // Java re-reads safety signals every 5 s and ODO every 15 s.
@@ -26,26 +26,44 @@ export function signalValid(v,k,now=Date.now()){
  const at=v.receivedAt?.[k];
  return status==='OK'&&Number.isFinite(at)&&now>=at&&now-at<=realMaxAgeMs(k);
 }
-export function readValue(v,k){const n=v[k],bounds=limits[k];return signalValid(v,k)&&Number.isFinite(n)&&(!bounds||(n>=bounds[0]&&n<=bounds[1]))?n:null}
-export function derive(v,s){
+export function readValue(v,k,now=Date.now()){const n=v[k],bounds=limits[k];return signalValid(v,k,now)&&Number.isFinite(n)&&(!bounds||(n>=bounds[0]&&n<=bounds[1]))?n:null}
+const validOdo=n=>Number.isFinite(n)&&n>=0&&n<=limits.odometerKm[1];
+// Keep the real anchor separate: a legacy/mock baseOdo of 10,000 was never measured.
+export function captureRealOdo(s,v,d,now=Date.now()){
+ if(validOdo(s.realBaseOdo)||d.distanceHold||originOf(v,'odometerKm')!=='real'||
+    originOf(v,'uxRestricted')!=='real')return false;
+ const odo=readValue(v,'odometerKm',now);
+ if(odo===null)return false;
+ s.realBaseOdo=odo;
+ s.realCarryKm=Math.max(0,s.maxDistanceKm||0);
+ return true;
+}
+export function derive(v,s,now=Date.now()){
  // Old snapshots have no warning contract; an explicit unknown signal must fail closed.
  const hasWarningSignal=Object.hasOwn(v,'safetyWarnings')||Object.hasOwn(v.dataStatus||{},'safetyWarnings');
- const warningUnknown=hasWarningSignal&&(!Array.isArray(v.safetyWarnings)||!signalValid(v,'safetyWarnings'));
+ const warningUnknown=hasWarningSignal&&(!Array.isArray(v.safetyWarnings)||!signalValid(v,'safetyWarnings',now));
  // Spec 3.1 (2026-11-25): lock only when the driving-restriction signal is missing or stale.
  // uxRestricted:true means "driving UX" → drive screen, not lock. Gear and ignition never lock the screen.
- const restrictionKnown=signalValid(v,'uxRestricted')&&typeof v.uxRestricted==='boolean';
+ const restrictionKnown=signalValid(v,'uxRestricted',now)&&typeof v.uxRestricted==='boolean';
  const restricted=warningUnknown||!restrictionKnown;
- const dangerous=signalValid(v,'safetyWarnings')&&Array.isArray(v.safetyWarnings)&&v.safetyWarnings.some(w=>w?.level==='red');
+ const dangerous=signalValid(v,'safetyWarnings',now)&&Array.isArray(v.safetyWarnings)&&v.safetyWarnings.some(w=>w?.level==='red');
  // Spec 6.2: growth distance pauses ONLY while the restriction signal is missing/stale or a red warning is on.
  // A real car reports uxRestricted:true the whole time it drives, so "restricted" must never pause growth.
  const distanceHold=!restrictionKnown||dangerous;
- const odo=readValue(v,'odometerKm');
- const rawDistance=odo===null?null:Math.max(0,odo-s.baseOdo);
- const distance=rawDistance===null?null:distanceHold?Math.max(0,s.maxDistanceKm||0):Math.max(0,s.maxDistanceKm||0,rawDistance);
+ const odo=readValue(v,'odometerKm',now), real=originOf(v,'odometerKm')==='real';
+ const earned=Math.max(0,s.maxDistanceKm||0);
+ const anchored=validOdo(s.realBaseOdo);
+ const rawDistance=odo===null?null:real
+  ? anchored&&s.onboardingComplete&&originOf(v,'uxRestricted')==='real'
+    ? Math.max(0,s.realCarryKm||0)+Math.max(0,odo-s.realBaseOdo):null
+  : Math.max(0,odo-s.baseOdo);
+ // Keep already earned real progress visible even after a failed or stale read.
+ const distance=rawDistance===null?(real&&(anchored||earned>0)?earned:null)
+  :distanceHold?earned:Math.max(earned,rawDistance);
  const rawStage=stageForDistance(distance);
- const stage=Math.max(rawStage,s.ackStage||1),range=readValue(v,'rangeRemainingKm');
+ const stage=Math.max(rawStage,s.ackStage||1),range=readValue(v,'rangeRemainingKm',now);
  const demoRange=originOf(v,'rangeRemainingKm')==='mock'?range:null;
- return {restricted,dangerous,warningUnknown,distanceHold,parked:!restricted&&!dangerous&&v.uxRestricted===false&&signalValid(v,'gear')&&v.gear==='P',distance,rawStage,stage,range,demoRange,hungry:demoRange!==null&&demoRange<FUEL_THRESHOLDS.lowFuelKm,temp:readValue(v,'outsideTempC'),next:stages[stage+1]||null};
+ return {restricted,dangerous,warningUnknown,distanceHold,parked:!restricted&&!dangerous&&v.uxRestricted===false&&signalValid(v,'gear',now)&&v.gear==='P',distance,rawStage,stage,range,demoRange,hungry:demoRange!==null&&demoRange<FUEL_THRESHOLDS.lowFuelKm,temp:readValue(v,'outsideTempC',now),next:stages[stage+1]||null};
 }
 const eventTypes=['recovery','growth','summary','birth'];
 const badgeIds=['first','meal','grow','cold'];
@@ -71,7 +89,10 @@ export function load(){
    petName:cleanPetName(r.petName),
    // Existing valid saves predate onboarding; never reset their pet.
    onboardingComplete:typeof r.onboardingComplete==='boolean'?r.onboardingComplete:['baseOdo','ackStage','hat','vehicleSnapshot'].some(key=>Object.hasOwn(r,key)),
-   baseOdo:Number.isFinite(r.baseOdo)&&r.baseOdo>=0&&r.baseOdo<=999999?r.baseOdo:s.baseOdo,
+   baseOdo:validOdo(r.baseOdo)?r.baseOdo:s.baseOdo,
+   realBaseOdo:validOdo(r.realBaseOdo)?r.realBaseOdo:null,
+   realCarryKm:validOdo(r.realBaseOdo)&&Number.isFinite(r.realCarryKm)&&r.realCarryKm>=0
+    ?Math.min(r.realCarryKm,Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0)):0,
    hat:['none','cap','flower','scarf'].includes(r.hat)?r.hat:'none',badges,
    badgeEarnedAt:Object.fromEntries(badges.filter(id=>Number.isFinite(r.badgeEarnedAt?.[id])&&r.badgeEarnedAt[id]>0).map(id=>[id,r.badgeEarnedAt[id]])),
    items:[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...(badges.includes('meal')?['bowl']:[])])],

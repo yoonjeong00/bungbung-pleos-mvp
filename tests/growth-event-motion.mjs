@@ -5,7 +5,6 @@ import {advance,enqueue,takeEvent} from '../dist/js/state-machine.js';
 import {VehicleProvider} from '../dist/js/vehicle.js';
 import {AutomaticGrowthMotion,growthEventMotion} from '../dist/js/growth-event-motion.js';
 import {ParkedGrowthPreview} from '../dist/js/parked-growth-preview.js';
-import {HELD_ITEMS} from '../dist/js/vehicle-live.js';
 
 function fixture(gear='P'){
  const provider=new VehicleProvider();provider.startLive(false);
@@ -22,7 +21,8 @@ test('uses existing first-visit event but not rename or an already onboarded pro
 });
 test('child cue uses an earned stage 2 event after Park and rejects demo or held distance',()=>{
  const {provider,put}=fixture('D'),s={...initial(),onboardingComplete:true};
- put({odometerKm:10325});let d=advance(s,null,provider.value);
+ put({odometerKm:65000});let d=advance(s,null,provider.value);
+ put({odometerKm:65300});d=advance(s,d,provider.value);
  assert.equal(takeEvent(s,d),null);
  assert.equal(s.queuedEvents.includes('growth'),true);
  put({gear:'P'});d=advance(s,d,provider.value);
@@ -32,7 +32,7 @@ test('child cue uses an earned stage 2 event after Park and rejects demo or held
  assert.equal(growthEventMotion({event,state:s,realOdo:false,distanceHold:false}),null);
  assert.equal(growthEventMotion({event,state:s,realOdo:true,distanceHold:true}),null);
  assert.equal(growthEventMotion({event,state:s,realOdo:true,distanceHold:false,preview:'growth'}),null);
- assert.equal(HELD_ITEMS.includes('odometerKm'),true,'Do not turn on lifetime ODO without recording hatch baseline.');
+ assert.equal(s.realBaseOdo,65000);
  assert.equal(s.ackStage,1,'the presentation never acknowledges or saves');
 });
 test('only starts on real eligible P; interruption and returning to P never replay that cue',()=>{

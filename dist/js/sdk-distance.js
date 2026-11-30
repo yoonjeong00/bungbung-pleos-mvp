@@ -43,7 +43,7 @@ export function mountDistanceMonitor(doc,win){
  for(const [k] of SIGNAL_ITEMS)keepSignal(win.__bungbungVehicleItems?.[k]);
  const update=()=>{const s=distanceStatus(packet);panel.dataset.state=s.state;panel.querySelector('#sdk-distance').textContent=s.value;panel.querySelector('#sdk-state').textContent=s.message;panel.querySelector('#sdk-detail').textContent=`${s.support} · ${s.via} · 알림 수신 ${s.updates}회 · ${s.valueChanges===null?'값 변경 확인 전':`값 변경 ${s.valueChanges}회`} · 마지막 수신 ${s.time}`;
   // One line (same panel height as before): safety-signal states, then the ODO note.
-  panel.querySelector('#sdk-signals').textContent=SIGNAL_ITEMS.map(([k,label])=>`${label} · ${signalStatus(k,signals.get(k))}`).join(' / ')+' · ODO는 확인용(성장 계산에 아직 안 씀)';};
+  panel.querySelector('#sdk-signals').textContent=SIGNAL_ITEMS.map(([k,label])=>`${label} · ${signalStatus(k,signals.get(k))}`).join(' / ')+' · 성장은 부화 기준 이후 거리만 반영';};
  // Other items share the event: ODO packets update the distance, safety signals update their own line.
  const receive=e=>{const p=e?.detail;if(isOdometerPacket(p))packet=p;else keepSignal(p);update();};
  win.addEventListener('bungbung-vehicle',receive);const timer=win.setInterval(update,1000);update();

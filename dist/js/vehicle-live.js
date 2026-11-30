@@ -1,20 +1,22 @@
 // Web connector: Android bridge packets → VehicleProvider (docs/VEHICLE_BRIDGE_CONTRACT.md).
 // - Reads the per-item snapshot Java fills first, then the ODO-only legacy global, then 'bungbung-vehicle' events.
 // - Remembers the last real packet per item in every mode; applies it only while live (not demo).
-// - ODO is remembered but NOT applied this step: growth still uses the fixed hatch ODO, so a real ODO
-//   would jump Toto to adult. It goes in together with saving the real hatch ODO (spec 14 / 6.2).
+// - Real ODO is applied only in live mode; growth has a separate measured hatch baseline.
 // - A 1 s timer re-checks freshness so stale safety signals expire even when no packet arrives.
 import {bridgePatch} from './vehicle.js?v=20261128-motion-r1';
-export const HELD_ITEMS=Object.freeze(['odometerKm']); // remembered, not applied yet
 export const TICK_MS=1000;
 export function createLiveConnector({win,provider,isLive,onTick=()=>{},setTimer=(fn,ms)=>win.setInterval(fn,ms),clearTimer=id=>win.clearInterval(id)}){
- const last=new Map();let timer=null;
- const apply=(b,notify)=>{if(!HELD_ITEMS.includes(b.item))provider.set(b.patch,notify,{origin:'real',receivedAt:b.receivedAt});};
+ const last=new Map(), newestGoodAt=new Map();let timer=null;
+ const apply=(b,notify)=>{provider.set(b.patch,notify,{origin:'real',receivedAt:b.receivedAt});};
  function accept(packet,{notify=true}={}){
   const b=bridgePatch(packet);if(!b)return false;
-  const prev=last.get(b.item);
-  // An older successful read never replaces a newer one. Failure packets (receivedAt 0) always count.
-  if(b.receivedAt>0&&prev&&prev.receivedAt>b.receivedAt)return false;
+  if(b.item==='odometerKm'&&(packet.source!=='pleos-sdk'||(b.patch.odometerKm!==null&&
+     (packet.state!=='live'||packet.connected!==true||packet.supported!==true))))return false;
+  // Keep the successful timestamp watermark even after an error. Failures still close the signal.
+  const at=b.receivedAt, good=b.patch[b.item]!==null;
+  const newest=newestGoodAt.get(b.item)??0;
+  if(good&&(at<=0||at>Date.now()||at<newest||(at===newest&&last.get(b.item)?.patch[b.item]===null)))return false;
+  if(good)newestGoodAt.set(b.item,at);
   last.set(b.item,b);
   if(isLive())apply(b,notify);
   return true;

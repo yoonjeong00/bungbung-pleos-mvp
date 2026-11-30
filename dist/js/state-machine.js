@@ -1,4 +1,4 @@
-import {derive,readValue} from './logic.js?v=20261128-motion-r1';
+import {captureRealOdo,derive,readValue} from './logic.js?v=20261128-motion-r1';
 import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261128-motion-r1';
 // Spec 13.1 (2026-11-25): real vehicle values are never saved. The saved snapshot is the previous snapshot
 // with only the mock items overwritten; `origin` itself is never saved, so the format stays the same.
@@ -26,7 +26,10 @@ export function addBadge(s,id,at=Date.now()){
 }
 export function enqueue(s,type){if(eventTypes.includes(type)&&s.activeEvent!==type&&!s.queuedEvents.includes(type))s.queuedEvents.push(type)}
 export function advance(s,previous,vehicle,{detect=true,now=Date.now()}={}){
- const d=derive(vehicle,s);
+ let d=derive(vehicle,s,now);
+ // An existing pet without a real baseline starts counting at its first trusted read.
+ // An unconfirmed first meeting can capture only while the actual birth card is parked.
+ if(detect&&(s.onboardingComplete||(s.activeEvent==='birth'&&d.parked))&&captureRealOdo(s,vehicle,d,now))d=derive(vehicle,s,now);
  if(!d.distanceHold&&d.distance!==null)s.maxDistanceKm=Math.max(s.maxDistanceKm||0,d.distance);
  if(detect&&!d.distanceHold){
   // Keep the low-range observation until a meaningful total increase occurs.
@@ -42,7 +45,7 @@ export function advance(s,previous,vehicle,{detect=true,now=Date.now()}={}){
   }
   s.pendingGrowthStage=Math.max(s.ackStage||1,s.pendingGrowthStage||1,d.stage);
   if(s.pendingGrowthStage>s.ackStage)enqueue(s,'growth');
-  const trip=readValue(vehicle,'tripDistanceKm');
+  const trip=readValue(vehicle,'tripDistanceKm',now);
   const hasMoved=(d.distance!==null&&d.distance>0)||(trip!==null&&trip>0);
   if(!d.parked&&hasMoved){
    addBadge(s,'first',now);

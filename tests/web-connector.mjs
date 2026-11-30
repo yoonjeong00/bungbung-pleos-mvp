@@ -1,11 +1,11 @@
 // Web connector (VEHICLE_BRIDGE_CONTRACT.md 3장): modes, receiving, expiry timer, screen decision, saving.
 // Decisions 2026-11-25: lock only when the restriction signal is missing/stale; restricted → drive screen;
-// parked only with "not restricted" + gear P; ignition is display-only; ODO is remembered, not used for growth.
+// parked only with "not restricted" + gear P; ignition is display-only; ODO is applied with a separately saved live baseline.
 import assert from 'node:assert/strict';
 import {VehicleProvider,baseline,originOf,usesMockData,vehicleKeys} from '../dist/js/vehicle.js';
 import {derive,initial,signalValid,REAL_MAX_AGE_MS} from '../dist/js/logic.js';
 import {advance} from '../dist/js/state-machine.js';
-import {createLiveConnector,HELD_ITEMS} from '../dist/js/vehicle-live.js';
+import {createLiveConnector} from '../dist/js/vehicle-live.js';
 import {signalStatus} from '../dist/js/sdk-distance.js';
 let checks=0;const test=async(name,fn)=>{await fn();checks++;console.log('PASS',name)};
 let clock=1_764_000_000_000;const realNow=Date.now;Date.now=()=>clock;
@@ -98,7 +98,7 @@ await test('ODO uses 45 s',()=>{
  assert.equal(signalValid(v,'odometerKm',clock+44000),true);assert.equal(signalValid(v,'odometerKm',clock+45001),false);
 });
 
-// ---- 4. Connector: receiving, order, demo, ODO held ----
+// ---- 4. Connector: receiving, order, demo, live ODO ----
 const fakeWin=(extra={})=>{const l={};return {l,addEventListener:(t,fn)=>l[t]=fn,removeEventListener(){},...extra}};
 await test('Start reads the per-item snapshot first, legacy ODO global only when the snapshot has no ODO',()=>{
  const p=liveProvider();const win=fakeWin({__bungbungVehicleItems:{uxRestricted:pk('uxRestricted',false),odometerKm:pk('odometerKm',12000)},__bungbungVehicle:{...pk('odometerKm',11000),item:undefined}});
@@ -108,16 +108,18 @@ await test('Start reads the per-item snapshot first, legacy ODO global only when
  const p2=liveProvider();const c2=createLiveConnector({win:fakeWin({__bungbungVehicle:{...pk('odometerKm',11000),item:undefined}}),provider:p2,isLive:()=>true,setTimer:()=>0,clearTimer(){}});c2.start();
  assert.equal(c2.remembered('odometerKm').patch.odometerKm,11000,'legacy packet (no item) is ODO');
 });
-await test('ODO is remembered but not applied (growth unchanged this step)',()=>{
- assert.deepEqual([...HELD_ITEMS],['odometerKm']);
+await test('Live ODO is received but cannot credit lifetime distance before a baseline',()=>{
  const p=liveProvider();const c=createLiveConnector({win:fakeWin(),provider:p,isLive:()=>true,setTimer:()=>0,clearTimer(){}});
- c.accept(pk('odometerKm',45000));assert.equal(p.value.odometerKm,null);assert.equal(c.remembered('odometerKm').patch.odometerKm,45000);
- const s=initial();const d=advance(s,null,{...p.value});assert.equal(d.distance,null);assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);
+ assert.equal(c.accept({...pk('odometerKm',45000),source:'mock'}),false);
+ c.accept(pk('odometerKm',45000));assert.equal(p.value.odometerKm,45000);
+ const s=initial();const d=advance(s,null,p.value);assert.equal(d.distance,null);assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);
 });
 await test('Older OK packet never replaces a newer one; failure packets always count',()=>{
  const p=liveProvider();const c=createLiveConnector({win:fakeWin(),provider:p,isLive:()=>true,setTimer:()=>0,clearTimer(){}});
  c.accept(pk('gear','D',{at:clock}));assert.equal(c.accept(pk('gear','P',{at:clock-1000})),false);assert.equal(p.value.gear,'D');
  c.accept(pk('gear',null,{status:'ERROR'}));assert.equal(p.value.gear,null);assert.equal(p.value.dataStatus.gear,'ERROR');assert.equal(p.value.receivedAt.gear,0,'failure does not refresh the time');
+ assert.equal(c.accept(pk('gear','P',{at:clock-1000})),false,'failure does not clear the timestamp watermark');
+ assert.equal(c.accept(pk('gear','P',{at:clock+1})),false,'future data cannot reopen parking');
 });
 await test('Demo: real packets are remembered but not applied; leaving demo re-applies them',()=>{
  let live=false;const p=new VehicleProvider();const c=createLiveConnector({win:fakeWin(),provider:p,isLive:()=>live,setTimer:()=>0,clearTimer(){}});
@@ -175,9 +177,9 @@ await test('HMI live: restricted + no gear → drive screen without the signal-w
 await test('HMI live: not restricted + no gear → not the parked screen',()=>{
  send(pk('uxRestricted',false));assert.match(screen(),/drive-app/);assert.doesNotMatch(screen(),/잠시 쉬어가요/);
 });
-await test('HMI live: not restricted + P → parked screen; ODO packet does not move growth',()=>{
+await test('HMI live: not restricted + P → parked; first live ODO anchors instead of jumping stages',()=>{
  send(pk('gear','P'));assert.match(screen(),/잠시 쉬어가요/);
- send(pk('odometerKm',45000));const s=JSON.parse(storage.get('bungbung-v1'));assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);assert.match(screen(),/잠시 쉬어가요/);
+ send(pk('odometerKm',45000));const s=JSON.parse(storage.get('bungbung-v1'));assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);assert.equal(s.realBaseOdo,45000);assert.match(screen(),/잠시 쉬어가요/);
 });
 await test('HMI live: real range is display only, preserves 0, and disappears on permission failure or expiry',()=>{
  const readRange=(value,opt)=>send(pk('rangeRemainingKm',value,opt));
@@ -215,7 +217,7 @@ await test('HMI live: demo ignores real packets and saves nothing; returning res
  assert.equal(storage.get('bungbung-v1'),before,'demo saves nothing');
  node('#demo-return').onclick();assert.match(screen(),/차량 상태를 확인/,'remembered real state (restriction ERROR) applied on return');
  assert.equal(node('.mock-label').textContent,'실차 연결 시험 중');
- send(pk('uxRestricted',false));assert.match(screen(),/잠시 쉬어가요/);
+ clock++;send(pk('uxRestricted',false));assert.match(screen(),/잠시 쉬어가요/);
 });
 await test('Modes: browser is mock mode (saved values, mock label); ?record=1 and ?mock=1 are never live',async()=>{
  for(const [search,key] of [['','browser'],['?android=1&record=1','record'],['?android=1&mock=1','mock']]){
@@ -229,4 +231,4 @@ await test('Modes: browser is mock mode (saved values, mock label); ?record=1 an
  }
 });
 Date.now=realNow;
-console.log(`${checks} web connector checks passed (modes, screen decision, 15/45 s expiry, ODO held, saving)`);
+console.log(`${checks} web connector checks passed (modes, screen decision, 15/45 s expiry, ODO baseline, saving)`);
