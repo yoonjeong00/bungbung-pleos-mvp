@@ -83,7 +83,7 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
 | `receivedAt` | 숫자 | 값을 받은 시각. **1970-01-01부터 지난 밀리초**(Java `System.currentTimeMillis()`, JS `Date.now()`와 같은 형식). 아직 못 받았으면 `0` |
 | `updates` | 정수 | 변경 알림을 받은 횟수 |
 | `valueChanges` | 정수 | 숫자가 실제로 바뀐 횟수 (알림 횟수만으로는 값이 바뀌었다고 말할 수 없음) |
-| `via` | 글자 | 이번 패킷의 계기: `capability`(지원 조회) · `listener`(변경 알림) · `read`(직접 조회) · `timeout` · `error` · `lifecycle`(시작·정지) |
+| `via` | 글자 | 이번 패킷의 계기: `capability`(지원 조회) · `listener`(변경 알림) · `read`(직접 조회) · `heartbeat`(5초 재조회, 주행 제한·기어·시동·주행 가능 거리) · `timeout` · `error` · `lifecycle`(시작·정지) |
 
 웹(`sdk-distance.js`)은 아래를 **모두** 만족할 때만 숫자를 "받음"으로 표시한다. 하나라도 어긋나면 `—`로 숨기고 0으로 쓰지 않는다.
 - `state === 'live'`, `connected === true`, `supported === true`
@@ -154,7 +154,7 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
 
 | `item` | 값 | 비고 |
 | --- | --- | --- |
-| `rangeRemainingKm` | km 숫자 (0~1,500) | 콘솔 원본은 m → Java에서 ÷1000. 권한 후보 `pleos.car.permission.CAR_ENERGY` |
+| `rangeRemainingKm` | km 숫자 (0~1,500) | 콘솔 원본은 m → Java에서 ÷1000. 권한: AAOS `android.car.permission.CAR_ENERGY` (#18, 차량 속성 `RANGE_REMAINING`) |
 | `outsideTempC` | °C 숫자 (-40~60) | 권한 후보 AAOS `android.car.permission.CAR_EXTERIOR_ENVIRONMENT`. **공조 설정 온도와 다른 값**이니 섞지 않음 |
 | `tripDistanceKm`, `tripTimeMin` | 숫자 | SDK가 안 주면 웹에서 시동 ON 때 ODO·시각으로 계산 (별도 결정) |
 | `wiperState` | `"OFF"` · `"INT"` · `"LOW"` · `"HIGH"` | 권한 후보 `pleos.car.permission.CAR_WINDOWS` |
@@ -167,7 +167,7 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
 ### 2.6 Java에서 함께 바꿀 것 (팀원1)
 1. **항목별 마지막 패킷 기억 (N10)**: 지금은 패킷 1개(`latestVehiclePacket`)만 기억한다. 항목이 여러 개면 마지막 항목만 남는다. 항목 이름별로 마지막 패킷을 기억한다. 페이지가 열리면 **전체 묶음(`__bungbungVehicleItems`)을 먼저 채운 뒤** 항목마다 `bungbung-vehicle` 신호를 보낸다.
 2. **웹의 늦은 준비 대비**: `window.__bungbungVehicle`은 **ODO 전용 호환용**으로만 남긴다(ODO 패킷만 넣음). 다른 항목은 항목별 묶음 `window.__bungbungVehicleItems = { odometerKm: {...}, gear: {...}, uxRestricted: {...}, ... }`에만 넣는다.
-3. **5초 재조회**: 기어·시동은 명세상 **값이 바뀔 때만** 알림이 오고, 주행 제한도 **제한이 바뀔 때만** 콜백이 온다. 고정값이 주기적으로 온다고 기대하면 안 된다. 그래서 Java가 주행 제한·기어·시동을 **5초마다 다시 조회**해서 보낸다(`via:"read"`).
+3. **5초 재조회**: 기어·시동은 명세상 **값이 바뀔 때만** 알림이 오고, 주행 제한도 **제한이 바뀔 때만** 콜백이 온다. 고정값이 주기적으로 온다고 기대하면 안 된다. 그래서 Java가 주행 제한·기어·시동을 **5초마다 다시 조회**해서 보낸다(`via:"heartbeat"`). 처음 조회는 `via:"read"`, 변경 알림은 `via:"listener"`다(#16~#18 구현).
    - **조회에 성공할 때만 `receivedAt`을 갱신**한다. 값이 안 바뀌었어도 성공했으면 갱신한다.
    - 연결·조회에 실패하면 값 `null`과 해당 `status`(`ERROR`·`NO_PERMISSION` 등)를 보낸다. 실패한 패킷에 예전 `receivedAt`을 새 시각으로 바꿔 넣지 않는다.
 4. **앱이 안 보일 때**: `stop` 때 항목마다 `status:"LOADING"`, 값 `null` 패킷을 한 번 보낸다.
@@ -262,6 +262,7 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
 | 통합 디버그 APK 빌드 | ✅ 맥 오프라인 환경에서 빌드 성공 | #16(주행 제한·N10) → #17(기어·시동) → #18(주행 가능 거리) Java를 합친 디버그 APK. 이 APK로 위 기어·주행 제한·주행 가능 거리·ODO를 확인 |
 | ADB 시연 (`SIMULATE` 인텐트) | △ 이전 APK에서 작동 | 현재 main: 스크립트가 문서대로 인텐트를 만드는 것과 Java 수신 코드는 확인. 최신 APK의 `scene`·`payload` 실동작과 `BungbungSim` 로그는 재검증 전 |
 | 앱 복귀 (백그라운드 → 다시 열기) | △ 일부 확인 | 복귀 후 ODO 표시 재개는 확인. 반복 백그라운드·복귀에서 구독 중복이 없는지는 미검증(실기 테스트로 남김). 코드에는 `onStop` 해제와 이전 연결 콜백 차단이 있음 |
+| #16~#18 코드 리뷰 (윤서, 2026-12-02) | ✅ 리뷰 완료 | 계약 2장(`item`·`status`·실패 시 `null`·성공할 때만 `receivedAt`)과 0장(5초 재조회, N10 항목별 기억·페이지 열릴 때 묶음 먼저)대로 구현됨. **웹(main, #21 포함)에 같은 모양 패킷을 넣어 12개 상황 정상**(묶음 반영·정차, 주행 가능 거리 0km·49.5km 표시와 배고픔 꺼짐, 5초 재조회 유지, D+제한 → 주행 화면, 기어 권한 없음, 오류 숨김, 앱 내림 잠금, 16초 자체 만료, 옛 ODO 표시). 남은 확인: `CAR_ENERGY` 실행 중 권한 요청 필요 여부, ODO 패킷 `item`·`status` 추가(`e5f8928`)
 
 ---
 
@@ -287,7 +288,7 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
    → 복귀 후 값 표시가 다시 되는 건 봤어요. 반복 백그라운드·복귀에서 구독 중복이 없는지까지는 검증하지 않았어요. 코드에는 `onStop` 해제와 이전 연결 콜백 차단이 있고, 실기 테스트는 따로 남겨 둘게요.
 10. **나머지 항목 중 Virtual Console에서 바꿀 수 있는 것과 권한은?**
     → 주행 가능 거리(m), 와이퍼 모드, 전조등 모드, TPMS 경고등은 문서상 변경할 수 있어요. 외기온 변경은 미확인이고, 공조 설정 온도와는 다른 값이에요. 읽기 권한 후보는 이래요(문서상 후보이고, 앱 실수신과 TPMS 경고 API 권한은 따로 확인 필요).
-    - 주행 가능 거리: `pleos.car.permission.CAR_ENERGY`
+    - 주행 가능 거리: `pleos.car.permission.CAR_ENERGY` → **실제 구현(#18)은 AAOS `android.car.permission.CAR_ENERGY`** (2026-12-02 확인)
     - 와이퍼: `pleos.car.permission.CAR_WINDOWS`
     - 조명: `pleos.car.permission.CAR_LIGHTS`
     - 타이어 도메인: `pleos.car.permission.CAR_SAFETY`
