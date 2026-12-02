@@ -14,3 +14,15 @@ export function childGrowthScene(){
   <img class="tg-pet tg-after" src="${CHILD_GROWTH_ART[2]}" alt="">
   <div class="tg-confetti">${confetti}</div></div></div>`;
 }
+
+const egg=`<svg class="tg-egg" viewBox="0 0 160 192"><defs><radialGradient id="tg-shell" cx="38%" cy="25%" r="75%"><stop stop-color="#fffefa"/><stop offset="1" stop-color="#d9c5ac"/></radialGradient></defs>
+ <path fill="url(#tg-shell)" stroke="#dfd3bf" stroke-width="2" d="M80 9c31 1 66 40 71 98 5 52-23 75-71 75-49 0-77-23-72-75C13 49 48 10 80 9Z"/>
+ <path class="tg-crack" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#b58557" stroke-width="3" d="m148 100-20 9-17-6-16 14-19-9-19 13-19-12-29 11m86-3 8 15-6 14" /></svg>`;
+
+export const HATCH_ART=CHILD_GROWTH_ART.slice(0,2);
+export function hatchMotionScene(){
+ return `<div class="tg-scene tg-hatch" aria-hidden="true"><div class="tg-layers">
+  <img class="tg-room" src="${HATCH_ART[0]}" alt="">
+  ${egg}<div class="tg-glow"></div>
+  <img class="tg-pet tg-after" src="${HATCH_ART[1]}" alt=""></div></div>`;
+}

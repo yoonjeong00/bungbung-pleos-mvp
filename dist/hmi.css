@@ -282,3 +282,12 @@ body:not(.android-app) .drive-message>span{white-space:nowrap}
 .tg-overlay{position:fixed;z-index:20;margin:0;padding:0;border-radius:14px}
 .tg-overlay .tg-caption{pointer-events:none}
 .tg-overlay .tg-skip{position:absolute;z-index:4;right:clamp(14px,2.4vw,32px);bottom:clamp(14px,2.4vw,32px)}
+
+/* First-meeting presentation reuses the approved egg and the same fixed room. */
+.tg-egg{position:absolute;object-fit:contain;bottom:17%;left:65%;translate:-50% 0;transform-origin:50% 94%}
+.tg-egg{width:17%;height:33%;animation:tg-shell 4.8s ease-in-out both}
+.tg-crack{stroke-dasharray:190;stroke-dashoffset:190;animation:tg-crack .7s 1.2s ease-out forwards}
+@keyframes tg-crack{to{stroke-dashoffset:0}}
+@keyframes tg-shell{0%,7%{transform:none}13%{transform:rotate(-4deg)}21%{transform:rotate(5deg)}27%{transform:rotate(-6deg)}32%{transform:rotate(5deg)}39%,43%{transform:none;opacity:1}50%,100%{opacity:0}}
+.tg-egg{z-index:2}
+@media(prefers-reduced-motion:reduce){.tg-hatch .tg-egg{display:none}}

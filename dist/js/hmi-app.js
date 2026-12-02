@@ -1,15 +1,15 @@
-import {installRecording} from './recording.js?v=20261203-child2';
-import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261203-child2';
-import {DemoSession} from './demo-session.js?v=20261203-child2';
-import {PresentationController} from './presentation.js?v=20261203-child2';
-import {art as artwork} from './hmi-art.js?v=20261203-child2';
-import {icon} from './hmi-icons.js?v=20261203-child2';
-import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261203-child2';
-import {derive,initial,load,save,stages,readValue,signalValid} from './logic.js?v=20261203-child2';
-import {advance,takeEvent,completeEvent,enqueue} from './state-machine.js?v=20261203-child2';
-import {createLiveConnector} from './vehicle-live.js?v=20261203-child2';
-import {canPlayChildMotion,ChildGrowthPlayback} from './growth-event-motion.js?v=20261203-child2';
-import {CHILD_GROWTH_ART,childGrowthScene} from './growth-motion-art.js?v=20261203-child2';
+import {installRecording} from './recording.js?v=20261203-hatch';
+import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261203-hatch';
+import {DemoSession} from './demo-session.js?v=20261203-hatch';
+import {PresentationController} from './presentation.js?v=20261203-hatch';
+import {art as artwork} from './hmi-art.js?v=20261203-hatch';
+import {icon} from './hmi-icons.js?v=20261203-hatch';
+import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261203-hatch';
+import {derive,initial,load,save,stages,readValue,signalValid} from './logic.js?v=20261203-hatch';
+import {advance,takeEvent,completeEvent,enqueue} from './state-machine.js?v=20261203-hatch';
+import {createLiveConnector} from './vehicle-live.js?v=20261203-hatch';
+import {canPlayChildMotion,canPlayHatchMotion,ChildGrowthPlayback} from './growth-event-motion.js?v=20261203-hatch';
+import {CHILD_GROWTH_ART,HATCH_ART,childGrowthScene,hatchMotionScene} from './growth-motion-art.js?v=20261203-hatch';
 const art=(n,c='')=>artwork(n,`art ${c}`),$=s=>document.querySelector(s),fmt=n=>n===null?'—':Math.round(n).toLocaleString('ko-KR');
 let adbSimulation=false;
 const recordingMode=new URLSearchParams(location.search).get('record')==='1';
@@ -30,50 +30,75 @@ const motion=new PresentationController({onChange(active){
 }});
 const growthNative=liveCapable&&location.origin==='https://appassets.androidplatform.net';
 const growthReduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-let growthOverlay=null,growthAnchor=null,growthArtReady=false,growthPageHidden=false;
-const growthAnchorNode=()=>$('.app-window:has(.simple-event [data-action="confirm"])');
-const childMotion=new ChildGrowthPlayback({
- eligible:()=>growthNative&&growthArtReady&&canPlayChildMotion({
-  vehicle:v,derived:d,state:s,live:isLive()&&!adbSimulation,preview:Boolean(previewEvent),
-  visible:!document.hidden&&!growthPageHidden&&Boolean(growthAnchorNode()),
-  foreground:window.__bungbungMotionForeground===true,reduced:growthReduced?.matches===true
- }),
- show(){
-  if(!growthAnchorNode())return false;
-  growthOverlay=document.createElement('section');
-  growthOverlay.className='tg-panel tg-overlay';growthOverlay.setAttribute('aria-label','어린이 토토 성장 연출');
-  growthOverlay.innerHTML=childGrowthScene()+
-   '<header class="tg-caption"><div class="tg-kicker">주차 중 · 첫 성장</div><h1>어린이 토토로 성장했어요</h1></header>'+
-   '<button class="tg-button tg-skip" type="button">건너뛰기</button>';
-  const skip=growthOverlay.querySelector('button');
-  skip.onclick=()=>childMotion.stop();
-  document.body.append(growthOverlay);placeChildMotion();skip.focus({preventScroll:true});
-  return true;
- },
- hide(reason){
-  growthOverlay?.remove();growthOverlay=null;
-  if(growthAnchor)growthAnchor.inert=false;
-  growthAnchor=null;
-  if(reason!=='safety')growthAnchorNode()?.querySelector('[data-action="confirm"]')?.focus({preventScroll:true});
- }
-});
-function placeChildMotion(){
+
+let growthOverlay=null,growthAnchor=null,growthPageHidden=false;
+const motionKinds={
+ child:{ready:false,art:CHILD_GROWTH_ART,selector:'[data-action="confirm"]',page:'.simple-event',gate:canPlayChildMotion,
+  scene:childGrowthScene,duration:4600,kicker:'주차 중 · 첫 성장',title:'어린이 토토로 성장했어요'},
+ hatch:{ready:false,art:HATCH_ART,selector:'[data-action="welcome-start"]',page:'.page-content',gate:canPlayHatchMotion,
+  scene:hatchMotionScene,duration:4900,kicker:'주차 중 · 첫 만남',title:'알에서 아기 토토가 태어나요'}
+};
+let growthKind=null;
+function growthAnchorNode(kind){
+ const item=motionKinds[kind];return item?$('.app-window:has('+item.page+' '+item.selector+')'):null;
+}
+function showGrowthMotion(kind,item){
+ if(growthOverlay||!growthAnchorNode(kind))return false;
+ growthOverlay=document.createElement('section');growthKind=kind;
+ growthOverlay.className='tg-panel tg-overlay';growthOverlay.dataset.motion=kind;
+ growthOverlay.setAttribute('aria-label',item.title);
+ growthOverlay.innerHTML=item.scene()+
+  '<header class="tg-caption"><div class="tg-kicker">'+item.kicker+'</div><h1>'+item.title+'</h1></header>'+
+  '<button class="tg-button tg-skip" type="button">건너뛰기</button>';
+ const skip=growthOverlay.querySelector('button');
+ skip.onclick=()=>item.playback.stop();
+ document.body.append(growthOverlay);placeGrowthMotion();skip.focus({preventScroll:true});
+ return true;
+}
+function hideGrowthMotion(kind,item,reason){
+ if(growthKind!==kind)return;
+ growthOverlay?.remove();growthOverlay=null;growthKind=null;
+ if(growthAnchor)growthAnchor.inert=false;
+ growthAnchor=null;
+ if(reason!=='safety')growthAnchorNode(kind)?.querySelector(item.selector)?.focus({preventScroll:true});
+}
+for(const [kind,item] of Object.entries(motionKinds)){
+ item.playback=new ChildGrowthPlayback({
+  duration:item.duration,
+  eligible:()=>growthNative&&item.ready&&item.gate({
+   vehicle:v,derived:d,state:s,live:isLive()&&!adbSimulation,preview:Boolean(previewEvent),
+   visible:!document.hidden&&!growthPageHidden&&Boolean(growthAnchorNode(kind)),
+   foreground:window.__bungbungMotionForeground===true,reduced:growthReduced?.matches===true
+  }),
+  show:()=>showGrowthMotion(kind,item),
+  hide:reason=>hideGrowthMotion(kind,item,reason)
+ });
+}
+function placeGrowthMotion(){
  if(!growthOverlay)return;
- const anchor=growthAnchorNode();
- if(!anchor){childMotion.stop('safety');return;}
+ const anchor=growthAnchorNode(growthKind);
+ if(!anchor){motionKinds[growthKind].playback.stop('safety');return;}
  if(growthAnchor&&growthAnchor!==anchor)growthAnchor.inert=false;
  growthAnchor=anchor;anchor.inert=true;
  const r=anchor.getBoundingClientRect();
  Object.assign(growthOverlay.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
 }
-function syncChildMotion(){childMotion.refresh();placeChildMotion();}
+function syncChildMotion(){
+ for(const item of Object.values(motionKinds))item.playback.refresh();
+ placeGrowthMotion();
+}
 if(growthNative){
- Promise.all(CHILD_GROWTH_ART.map(src=>{const img=new Image();img.src=src;return img.decode();}))
-  .then(()=>{growthArtReady=true;syncChildMotion();}).catch(()=>{}); // Static growth result still works.
+ const preload=new Map();
+ for(const item of Object.values(motionKinds)){
+  Promise.all(item.art.map(src=>{
+   if(!preload.has(src)){const img=new Image();img.src=src;preload.set(src,img.decode());}
+   return preload.get(src);
+  })).then(()=>{item.ready=true;syncChildMotion();}).catch(()=>{}); // The original form remains usable.
+ }
  window.addEventListener('bungbung-motion-foreground',syncChildMotion);
  window.addEventListener('pagehide',()=>{growthPageHidden=true;syncChildMotion();});
  window.addEventListener('pageshow',()=>{growthPageHidden=false;syncChildMotion();});
- window.addEventListener('resize',placeChildMotion);
+ window.addEventListener('resize',placeGrowthMotion);
  document.addEventListener('visibilitychange',syncChildMotion);
  growthReduced?.addEventListener('change',syncChildMotion);
 }
@@ -141,7 +166,7 @@ $('#system-dock').innerHTML=`<div class="climate">22° ${icon('seat')}</div><spa
 let toastTimer;function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2200)}
 function syncForm(){for(const k of ['gear','ignition','odometerKm','rangeRemainingKm','outsideTempC','tripDistanceKm','tripTimeMin','uxRestricted']){const el=$('#manual').elements[k];el.value=v[k]===null?(k==='uxRestricted'?'null':''):String(v[k])}}
 provider.subscribe(next=>{const before=originOf(v,'rangeRemainingKm')==='mock'?readValue(v,'rangeRemainingKm'):null,after=originOf(next,'rangeRemainingKm')==='mock'?readValue(next,'rangeRemainingKm'):null;if(before!==null&&after!==null&&after-before>=FUEL_THRESHOLDS.refuelJumpKm)markRefuel();v=next;d=advance(s,d,v);if(!d.parked)previewEvent=null;render()});
-$('#screen-body').addEventListener('click',e=>{const el=e.target.closest('button');if(!el||childMotion.running||!d.parked||document.hidden||el.isConnected===false||el.disabled)return;if(el.dataset.page){if(page===el.dataset.page)return;page=el.dataset.page;pending=s.hat==='none'?'headphones':s.hat;render();return}if(el.dataset.badge){selectedBadge=el.dataset.badge;page='badges';render();return}if(el.dataset.stage){toast(`${stages[+el.dataset.stage].name} · ${+el.dataset.stage<=d.stage?'성장 기록':'함께 '+fmt(stages[+el.dataset.stage].km)+' km를 달리면 만나요'}`);return}if(el.dataset.category){if(category===el.dataset.category)return;category=el.dataset.category;render();return}if(el.dataset.item){if(pending===el.dataset.item)return;pending=el.dataset.item;updateItemSelection();return}switch(el.dataset.action){case'rename':previewEvent='birth';break;case'welcome-start':{const input=$('#pet-name');if(!input)return;s.petName=cleanPetName(input.value);s.onboardingComplete=true;if(previewEvent)previewEvent=null;else if(s.activeEvent==='birth')completeEvent(s,d);if(isLive())d=advance(s,d,v);page='home';break;}case'pet':motion.start('joy',{duration:1600,payload:{text:petLine()}});return;case'closet':page='closet';pending=s.hat==='none'?'headphones':s.hat;category='소품';break;case'home':page='home';previewEvent=null;break;case'back':if(previewEvent)previewEvent=null;else if(s.activeEvent)completeEvent(s,d);page=page==='badges'?'growth':'home';break;case'summary':previewEvent='summary';break;case'cancel':pending=s.hat==='none'?'headphones':s.hat;page='home';break;case'apply':if(category!=='소품'){toast('현재 기본 제공 디자인을 사용 중이에요.');return}if(!s.items.includes(pending)){toast('아직 잠긴 소품이에요. 미리보기만 가능해요.');return}s.hat=pending==='headphones'?'none':pending;session.checkpoint(s);toast('소품 선택을 저장했어요. 착용 이미지는 예시예요.');return;case'confirm':if(previewEvent)previewEvent=null;else completeEvent(s,d);page='home';break}render()});
+$('#screen-body').addEventListener('click',e=>{const el=e.target.closest('button');if(!el||growthOverlay||!d.parked||document.hidden||el.isConnected===false||el.disabled)return;if(el.dataset.page){if(page===el.dataset.page)return;page=el.dataset.page;pending=s.hat==='none'?'headphones':s.hat;render();return}if(el.dataset.badge){selectedBadge=el.dataset.badge;page='badges';render();return}if(el.dataset.stage){toast(`${stages[+el.dataset.stage].name} · ${+el.dataset.stage<=d.stage?'성장 기록':'함께 '+fmt(stages[+el.dataset.stage].km)+' km를 달리면 만나요'}`);return}if(el.dataset.category){if(category===el.dataset.category)return;category=el.dataset.category;render();return}if(el.dataset.item){if(pending===el.dataset.item)return;pending=el.dataset.item;updateItemSelection();return}switch(el.dataset.action){case'rename':previewEvent='birth';break;case'welcome-start':{const input=$('#pet-name');if(!input)return;s.petName=cleanPetName(input.value);s.onboardingComplete=true;if(previewEvent)previewEvent=null;else if(s.activeEvent==='birth')completeEvent(s,d);if(isLive())d=advance(s,d,v);page='home';break;}case'pet':motion.start('joy',{duration:1600,payload:{text:petLine()}});return;case'closet':page='closet';pending=s.hat==='none'?'headphones':s.hat;category='소품';break;case'home':page='home';previewEvent=null;break;case'back':if(previewEvent)previewEvent=null;else if(s.activeEvent)completeEvent(s,d);page=page==='badges'?'growth':'home';break;case'summary':previewEvent='summary';break;case'cancel':pending=s.hat==='none'?'headphones':s.hat;page='home';break;case'apply':if(category!=='소품'){toast('현재 기본 제공 디자인을 사용 중이에요.');return}if(!s.items.includes(pending)){toast('아직 잠긴 소품이에요. 미리보기만 가능해요.');return}s.hat=pending==='headphones'?'none':pending;session.checkpoint(s);toast('소품 선택을 저장했어요. 착용 이미지는 예시예요.');return;case'confirm':if(previewEvent)previewEvent=null;else completeEvent(s,d);page='home';break}render()});
 function fixture(view){enterDemo();player.reset();const driveViews={rain:{wiperState:'LOW'},tire:{tireWarning:true},yellow:{safetyWarnings:[{id:'washer',level:'yellow',label:'워셔액 부족'}]},red:{safetyWarnings:[{id:'brake',level:'red',label:'브레이크 경고'}]},hungry:{rangeRemainingKm:49},refuel:{rangeRemainingKm:620},cold:{outsideTempC:1},hot:{outsideTempC:33},night:{headlightOn:true}};markRefuel(view==='refuel');demoSpeedKmH=view in driveViews?48:0;s={...initial(),ackStage:3,maxDistanceKm:2180,hat:'cap',badges:['first','meal','grow'],items:['headphones','cap','scarf','bowl']};v={...baseline(),odometerKm:12180,gear:view in driveViews?'D':'P',rangeRemainingKm:view==='recovery'?620:420,...(driveViews[view]||{})};provider.set(v,false);v=provider.value;d=advance(s,null,v,{detect:false});page=['home','growth','badges','closet'].includes(view)?view:'home';pending='cap';category='소품';previewEvent=['recovery','summary'].includes(view)?view:null;render()}
 function runScene(i,{continuous=false}={}){
  enterDemo();demoSpeedKmH=[1,2,5].includes(i)?48:0;
