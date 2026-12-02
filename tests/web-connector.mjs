@@ -176,10 +176,10 @@ await test('HMI live: not restricted + no gear → not the parked screen',()=>{
  send(pk('uxRestricted',false));assert.match(screen(),/drive-app/);assert.doesNotMatch(screen(),/잠시 쉬어가요/);
 });
 await test('HMI live: not restricted + P → parked screen; a 45,000 km ODO anchors with 0 km earned',()=>{
- send(pk('gear','P'));assert.match(screen(),/잠시 쉬어가요/);assert.match(screen(),/함께 달린 거리<b>준비 중/);
+ send(pk('gear','P'));assert.match(screen(),/잠시 쉬어가요/);assert.match(screen(),/class="room-level-detail">함께 준비 중/);
  send(pk('odometerKm',45000));const s=JSON.parse(storage.get('bungbung-v1'));
  assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);assert.equal(s.realBaseOdo,45000);assert.equal(s.realCarryKm,0);
- assert.match(screen(),/함께 달린 거리<b>0 km/);
+ assert.match(screen(),/class="room-level-detail">함께 0 km/);
 });
 await test('HMI live: saved data has no real values',()=>{
  const s=JSON.parse(storage.get('bungbung-v1'));assert.deepEqual(s.vehicleSnapshot,JSON.parse(savedBefore).vehicleSnapshot);
