@@ -1,5 +1,5 @@
-import {cleanPetName} from './onboarding.js?v=20261202-r4';
-import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261202-r4';
+import {cleanPetName} from './onboarding.js?v=20261203-r5';
+import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261203-r5';
 // TEAM 2: pure state and persistence boundary. Demo thresholds, not diagnostic rules.
 export const stages=[{name:'알',km:0},{name:'아기',km:0},{name:'어린이',km:300},{name:'청소년',km:2000},{name:'어른',km:6000}];
 // Highest stage number comes from the list length (0 = 알 ... 4 = 어른). Keep only stages in `stages`.
@@ -64,7 +64,10 @@ export function derive(v,s){
 }
 const eventTypes=['recovery','growth','summary','birth'];
 const badgeIds=['first','meal','grow','cold'];
-const itemIds=['headphones','cap','scarf','flower','bowl'];
+// Allowed items (load drops anything else). star/knit: 2026-12 rewards-1 (knit = cold-day reward; star has no source yet).
+const itemIds=['headphones','cap','scarf','flower','bowl','star','knit'];
+// Wearable items saved as `hat` (headphones is stored as 'none').
+const hatIds=['none','cap','flower','scarf','star','knit'];
 const validRange=n=>Number.isFinite(n)&&n>=0&&n<=1500;
 export function load(){
  try {
@@ -91,9 +94,9 @@ export function load(){
    // The carried distance can never exceed what the save had actually earned.
    realBaseOdo:validOdo(r.realBaseOdo)?r.realBaseOdo:null,
    realCarryKm:validOdo(r.realBaseOdo)&&Number.isFinite(r.realCarryKm)&&r.realCarryKm>=0?Math.min(r.realCarryKm,Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0)):0,
-   hat:['none','cap','flower','scarf'].includes(r.hat)?r.hat:'none',badges,
+   hat:hatIds.includes(r.hat)?r.hat:'none',badges,
    badgeEarnedAt:Object.fromEntries(badges.filter(id=>Number.isFinite(r.badgeEarnedAt?.[id])&&r.badgeEarnedAt[id]>0).map(id=>[id,r.badgeEarnedAt[id]])),
-   items:[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...(badges.includes('meal')?['bowl']:[])])],
+   items:[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...(badges.includes('meal')?['bowl']:[]),...(badges.includes('cold')?['knit']:[])])],
    ackStage,pendingGrowthStage,
    maxDistanceKm:Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0),
    queuedEvents:Array.isArray(r.queuedEvents)?[...new Set(r.queuedEvents.filter(x=>eventTypes.includes(x)&&x!==activeEvent))]:[],

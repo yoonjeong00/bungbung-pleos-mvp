@@ -141,7 +141,7 @@ manual({gear:'D',rangeRemainingKm:'150',outsideTempC:'3'});assert.equal(driveLab
 manual({gear:'D',rangeRemainingKm:'150',outsideTempC:'4'});assert.notEqual(driveLabel(),'추운 날','4° is not cold');
 manual({gear:'D',rangeRemainingKm:'150',outsideTempC:'29'});assert.notEqual(driveLabel(),'더운 날','29° is not hot');
 manual({gear:'D',rangeRemainingKm:'150',outsideTempC:'30'});assert.equal(driveLabel(),'더운 날','30° is hot');
-// Parked touch reaction in Toto's voice, by FUEL_THRESHOLDS (spec 7.2 / 13.3 N3).
+// Parked touch reaction in Toto's voice, by FUEL_THRESHOLDS (spec 7.4 / 13.3 N3).
 const petBubble=range=>{manual({gear:'P',rangeRemainingKm:range});click('pet');return node('.room-stage').children.at(-1)?.textContent;};
 assert.equal(petBubble('49'),'배고파… 주유소 들를까?','touch under 50km');
 assert.equal(petBubble('120'),'출출해… 주행 가능 120km','touch under 150km shows the number');

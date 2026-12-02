@@ -10,7 +10,7 @@ for(const patch of [{gear:'D'},{gear:'D',tripDistanceKm:12,dataStatus:{tripDista
  s=initial();advance(s,derive(car(),s),car(patch));assert.deepEqual(s.badges,[]);
 }
 s=initial();advance(s,d,car({gear:'D',tripDistanceKm:0.1,outsideTempC:-3}),{now:10});
-assert.deepEqual(s.badges,['first','cold']);assert.equal(s.items.filter(x=>x==='scarf').length,1);
+assert.deepEqual(s.badges,['first','cold']);assert.equal(s.items.filter(x=>x==='scarf').length,1);assert.equal(s.items.filter(x=>x==='knit').length,1,'cold-day reward: knit hat');
 
 // Both a restriction and a red warning suspend distance/recovery/growth/rewards.
 for(const hold of [{uxRestricted:null},{safetyWarnings:red}]){ // missing restriction signal, red warning
