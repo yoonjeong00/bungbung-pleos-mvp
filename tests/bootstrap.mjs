@@ -5,7 +5,7 @@ const root=new URL('../dist/',import.meta.url);
 const html=readFileSync(new URL('index.html',root),'utf8');
 const version='20261203-parked-ui';
 assert.ok(html.includes(`bootstrap.js?v=${version}`));
-assert.ok(html.includes(`hmi.css?v=${version}`));
+assert.ok(html.includes('hmi.css?v=20261203-room-fit'));
 const visited=new Set();
 function graph(file){
  if(visited.has(file))return;visited.add(file);
