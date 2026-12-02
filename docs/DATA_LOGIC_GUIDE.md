@@ -32,12 +32,29 @@
 | **새 저장 항목 추가** (`logic.js`의 `initial`과 `load`) | 저장할 값의 기본값과 읽기 규칙 | `initial`에만 넣고 `load`에 안 넣으면 저장은 되지만 **앱을 다시 열 때마다 기본값으로 돌아간다** |
 | **성장 계산** (`logic.js`의 `derive`, `stageForDistance`) | 함께 달린 거리 = 지금 ODO − 부화 기준 ODO. 가장 컸던 값(`maxDistanceKm`)을 기억해 줄지 않게 한다. **멈춤(`distanceHold`)은 두 경우뿐**: 주행 제한 신호 없음·오래됨(진짜 값 15초), 빨간 경고 중. 풀리면 그동안 거리를 반영한다. 주행 제한 `true`(실제 주행 내내)·노란·타이어 경고·경고 값 이상은 멈추지 않는다(기준서 6.2). 거리 → 단계는 `stageForDistance`가 단계 목록(`stages`)의 거리만 보고 **지나온 마지막 단계**를 돌려준다(0km·모르는 거리는 1 아기, 알 0은 돌려주지 않음). 화면 계산(`derive`)과 옛 저장값 변환(`load`)이 모두 이 함수를 쓴다 | `distanceHold`에 "제한 걸림(`true`)"을 넣으면 **실제 차에서 토토가 절대 자라지 않는다**(`tests/web-connector.mjs`가 잡음). 함수를 바꾸면 **화면과 옛 저장 데이터 읽기가 함께 바뀐다.** 단계 목록 `stages`의 0번이 "알"이라 0부터 세면 새 사용자가 "알"로 보인다. 한번 오른 단계(`ackStage`)와 받은 "첫 성장" 배지는 되돌릴 수 없다 |
 | **단계 목록 `stages`와 최고 단계** (`logic.js`의 `stages`, `MAX_STAGE`) | 성장 기준 거리(300/2,000/6,000km)는 이 목록에만 있다. 최고 단계 `MAX_STAGE`는 **목록 길이로 정해진다**(`stages.length - 1`, 지금 4 = 어른). `load`는 저장된 단계를 1~`MAX_STAGE`로 맞춰 읽는다 | **`stages` 목록에는 단계만 넣는다(최고 단계가 목록 길이로 정해짐).** 단계가 아닌 것을 넣으면 최고 단계가 같이 늘어난다. 단계를 줄이면 그보다 높게 저장된 사용자가 내려간 단계로 읽힌다. 단계를 추가·삭제할 때는 단계 그림(`stage1~4.webp`)과 성장 기록 화면도 같이 맞춘다 |
-| **부화 기준 ODO** (`baseOdo`, 지금은 10,000 고정) | 성장 거리의 출발점 | **실제 ODO를 연결할 때 가장 위험하다.** 실제 ODO가 45,000km인 차에 그대로 연결하면 35,000km를 달린 것으로 계산돼 **바로 어른이 된다.** 실제 ODO 연결은 부화 때 실제 ODO 저장과 반드시 함께 한다 |
+| **부화 기준 ODO** (`baseOdo`, 모의·시연용 10,000 고정) | 모의 ODO의 성장 출발점 | **진짜 ODO를 이 값과 빼면 안 된다.** ODO 45,000km 차라면 35,000km를 달린 것으로 계산돼 **바로 어른이 된다.** `derive`는 ODO 꼬리표가 `real`이면 이 값을 쓰지 않는다 |
+| **실차 출발점** (`realBaseOdo`, `realCarryKm`, 2026-12-02 새 저장 칸. `logic.js` `initial`·`load`·`derive`, `state-machine.js` `anchorRealOdo`) | 첫 만남을 마친 뒤 처음 들어온 유효한 진짜 ODO가 `realBaseOdo`(0km 유효), 그때까지 달린 거리가 `realCarryKm`. 성장 거리 = `realCarryKm` + (진짜 ODO − `realBaseOdo`). 출발점 전에는 `d.distancePending`(화면 "준비 중"). 앱이 켜진 동안 한 번에 `ODO_JUMP_LIMIT_KM`(1,000km) 넘게 늘면 출발점을 새 값으로 옮겨 그 증가분을 넣지 않고 `d.odoJump`로 알린다 | **ODO 값은 `=== null`·`Number.isFinite`·`validOdo`로만 검사한다. `if(odo)`·`odo \|\| …`처럼 쓰면 0km가 "값 없음"이 된다.** `load`에서 두 칸을 빼먹으면 앱을 다시 열 때마다 출발점이 사라져 다시 잡힌다(그동안 달린 거리 손실). 마지막 진짜 ODO(`d.lastRealOdoKm`)는 저장하지 않고 `advance`가 돌려주는 `d`에만 있다 |
+| **주행 가능 거리** (`d.range` 표시용, `d.demoRange` 판단용) | 진짜 값은 **표시만**(0km도 표시, 15초 갱신 없으면 숨김). 배고픔(`d.hungry`)·연료 부족·주유 회복·배지·밥그릇은 모의 값(`demoRange`)으로만 판단 (기준서 10.1, N13) | 배고픔·회복 판단에 `d.range`를 쓰면 **확인 안 된 실차 값으로 배지·보상이 생긴다** (되돌릴 수 없음) |
 | **회복 판정** (`state-machine.js`의 `advance`) | 주행 가능 거리 50km 미만을 본 뒤 100km 이상 늘면 회복 장면, 배부른 날 배지, 밥그릇 | 받은 배지와 소품은 저장돼 되돌릴 수 없다. 조건을 느슨하게 하면 **엉뚱할 때 배지가 생긴다** |
 | **장면 순서** (`state-machine.js`의 `takeEvent`, `completeEvent`) | 장면은 주차 중에만 하나씩 꺼낸다 | 순서를 바꾸면 **주행 중에 성장 장면이 뜨거나**(기준서 위반) 장면이 사라진다 |
 | **화면을 막는 판단** (`logic.js`의 `derive` 제한 조건, `signalValid`, `REAL_MAX_AGE_MS`) | **주행 제한 신호(`uxRestricted`)가 없거나 오래되면(진짜 값 15초) 잠금.** 제한 걸림이면 주행 화면, 제한 없음 + 기어 P일 때만 정차 화면. 시동은 판단에 쓰지 않는다 (기준서 3.1, 2026-11-25) | 느슨하게 하면 **주행 중 안전 규칙을 어길 수 있다.** 기어·속도로 제한을 추정하지 않는다. 기어를 모르면 정차 화면을 열지 않는다 |
 | **진짜·모의 꼬리표 `origin`** (`vehicle.js`의 `origin`, `state-machine.js`의 저장 직전) | 차 값마다 진짜(`real`)·모의(`mock`)를 표시한다. `signalValid`는 이 꼬리표로 항목마다 판단하고(mock은 유효, real은 OK + 15초), "모의 데이터" 표시도 이걸 본다. **`origin`은 화면이 쓰는 값에만 있고, 저장 직전(`advance`의 `vehicleSnapshot`)에 뺀다** | 저장 직전에 빼는 줄을 지우면 **저장 형식이 바뀐다**(스냅샷에 `origin`이 들어감). 진짜 값이 섞인 스냅샷은 `isMock:false`가 되어 `load`가 버린다. 진짜 차량 값은 저장하지 않는다(기준서 13.1). 저장 직전 `snapshotForSave`가 **이전 저장값에 모의 항목만 덮어쓰고**, 이전 저장값에 없던 칸은 만들지 않는다(계약 문서 3.6) |
 | **시연 칸막이** (`session.checkpoint`) | 시연 중에는 진짜 저장을 하지 않는다 | `save`를 직접 부르면 **시연 값(예: 2,180km, 청소년)이 진짜 토토에 덮어써진다** |
+
+### 2.1 성장 이벤트 (모션을 붙일 곳, 윤정 님용)
+
+성장 장면은 "예약 → 주차 때 꺼냄 → 확인 버튼으로 끝냄" 세 단계로 흐른다. 이름은 모두 글자 `'growth'`다.
+
+| 단계 | 어디서 | 무엇이 바뀌나 | 모션에 쓸 값 |
+| --- | --- | --- | --- |
+| ① 예약 | `state-machine.js` `advance` → `enqueue(s,'growth')` | 성장 거리로 계산한 단계 `d.stage`가 확인된 단계 `s.ackStage`보다 커지면 `s.pendingGrowthStage`를 올리고 `s.queuedEvents`에 `'growth'`를 넣는다. 주행 중이어도 예약만 된다(진짜 ODO 299→300km도 여기) | `s.pendingGrowthStage` (오를 단계 번호) |
+| ② 꺼냄 (장면 시작) | `state-machine.js` `takeEvent` ← `hmi-app.js` `render()`의 `const event=d.parked?(previewEvent\|\|takeEvent(s,d)):null` | **정차(`d.parked`)일 때만** 대기열에서 꺼내 `s.activeEvent='growth'`, `s.activeEventData.stage`=오를 단계로 정한다. 화면은 `eventPage('growth')`("○○ 토토로 성장했어요") | `event==='growth'`이고 `previewEvent`가 아닐 때(시연 미리보기 제외). 단계: `s.activeEventData.stage` (2 어린이, 3 청소년, 4 어른) |
+| ③ 끝냄 | `state-machine.js` `completeEvent` ← `hmi-app.js` 확인 버튼 `case'confirm'`("함께하기") | `s.ackStage`를 그 단계로 올리고 처음이면 `'grow'` 배지를 준다. 다음 단계도 이미 넘었으면 다시 `'growth'`를 예약한다(경계마다 한 번씩) | 끝난 뒤 `s.ackStage` |
+
+- 같은 장면은 확인하기 전까지 `render()`마다 다시 꺼내진다(`takeEvent`가 같은 `s.activeEvent`를 돌려줌). 모션은 **`s.activeEvent`가 새로 `'growth'`가 된 순간**에 한 번만 시작하고, 다시 그릴 때마다 다시 틀지 않게 한다.
+- 주행 중(`d.parked`가 false)·잠금·빨간 경고에는 꺼내지 않는다. 주행 중 화면 규칙(정지 이미지만)은 그대로다.
+- 시연(`session.active`)·미리보기(`previewEvent`)에서도 같은 흐름이 돌지만 저장되지 않는다. 실차 모션만 원하면 `isLive()`(hmi-app)도 함께 본다.
+- 첫 만남 장면 이름은 `'birth'`, 주유 회복은 `'recovery'`, 하루 마무리는 `'summary'`다.
 
 ---
 
@@ -57,7 +74,8 @@
 | [`tests/team1.mjs`](../tests/team1.mjs) | 차 데이터 검증, 시연 재생 멈춤·재개 |
 | [`tests/thresholds.mjs`](../tests/thresholds.mjs) | 기준값(연료·기온·성장 거리)과 경계, 단계 목록 규칙(최고 단계 4, 거리 증가 순서), 회복 판정, `load`의 연료 부족 기록, 추운 날 배지 |
 | [`tests/growth-stages.mjs`](../tests/growth-stages.mjs) | 성장 현재 동작 고정: 옛 저장 데이터의 단계, 단계가 내려가지 않음, 경계마다 성장 장면 한 번 |
-| [`tests/web-connector.mjs`](../tests/web-connector.mjs) | 웹 연결기: 실차·모의·시연 모드, 화면 판단(제한 걸림 + 기어 없음 → 주행, 제한 없음 + 기어 없음 → 정차 아님, 시동은 판단 안 함), 15초·45초 만료와 1초 타이머, 진짜 ODO는 기억만(성장 그대로), 주행 제한 `true`로 달리는 동안 거리가 쌓이고 멈춤은 신호 없음·오래됨·빨간 경고 때만, 저장에 진짜 값 없음, 시연 중 진짜 값 무시·복귀 |
+| [`tests/web-connector.mjs`](../tests/web-connector.mjs) | 웹 연결기: 실차·모의·시연 모드, 화면 판단(제한 걸림 + 기어 없음 → 주행, 제한 없음 + 기어 없음 → 정차 아님, 시동은 판단 안 함), 15초·45초 만료와 1초 타이머, 진짜 ODO가 와도 출발점 없이는 성장 안 함, 주행 제한 `true`로 달리는 동안 거리가 쌓이고 멈춤은 신호 없음·오래됨·빨간 경고 때만, 저장에 진짜 값 없음, 시연 중 진짜 값 무시·복귀 |
+| [`tests/odo-growth.mjs`](../tests/odo-growth.mjs) | 진짜 ODO 성장: 첫 만남 전에는 출발점 안 잡음, 첫 만남은 ODO 없이 진행, 0km 출발점과 300km 어린이 성장(주행 중 예약 → P에서 장면), ODO 45,000km 차도 0km(바로 어른 방지), 옛 토토 이어 받기(단계·배지 유지), `load` 새 칸 검사, 저장에 현재 ODO 없음, 시연 값은 출발점이 안 됨, 출발점 아래로 내려가면 멈춤, 45초 오래됨 유지, 1,000km 급변 막기, 진짜 주행 가능 거리 0km 표시·배고픔·회복 안 바뀜·15초 숨김 |
 | [`tests/vehicle-bridge.mjs`](../tests/vehicle-bridge.mjs) | 가짜 차량 패킷: 진짜 ODO + 모의 기어 구분, 진짜 신호만 15초 만료, 비정상 패킷은 값 `null`·화면 막음, 저장 스냅샷에 `origin` 없음, 옛 스냅샷·옛 ODO 패킷 호환, 기어 패킷이 와도 ODO 확인 칸이 오류 아님 |
 
 실행: 저장소 루트에서 `node --test tests/파일이름.mjs`. 고친 뒤에는 `tests/` 전체를 돌린다.

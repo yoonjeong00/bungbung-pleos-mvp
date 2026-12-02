@@ -1,9 +1,10 @@
 // Independent read-only SDK monitor: never writes the mock provider or saved pet.
-import {realMaxAgeMs} from './logic.js?v=20261125-r3';
+import {realMaxAgeMs} from './logic.js?v=20261202-r4';
 // N12: only ODO packets belong here. Legacy packets have no `item` and are ODO (VEHICLE_BRIDGE_CONTRACT.md 2.1).
 export const isOdometerPacket=p=>!!p&&typeof p==='object'&&p.source==='pleos-sdk'&&(p.item===undefined||p.item===null||p.item==='odometerKm');
 // Safety signals shown for testers (spec 13.1: ignition is displayed only, never used to lock the screen).
-export const SIGNAL_ITEMS=Object.freeze([['uxRestricted','주행 제한'],['gear','기어'],['ignition','시동']]);
+// Range is display-only for now (spec 10.1): shown here and on screen, never used for hunger/refuel.
+export const SIGNAL_ITEMS=Object.freeze([['uxRestricted','주행 제한'],['gear','기어'],['ignition','시동'],['rangeRemainingKm','주행 가능 거리']]);
 const statusText={LOADING:'기다리는 중',NO_PERMISSION:'권한 없음',UNSUPPORTED:'미지원',ERROR:'오류'};
 export function signalStatus(item,packet,now=Date.now()){
  if(!packet)return '기다리는 중';
@@ -12,8 +13,10 @@ export function signalStatus(item,packet,now=Date.now()){
  const age=now-packet.receivedAt;
  if(!Number.isFinite(packet.receivedAt)||packet.receivedAt<=0||age<-5000||age>realMaxAgeMs(item))return '오래됨';
  const value=item==='uxRestricted'?(packet.uxRestricted===true?'제한 있음':packet.uxRestricted===false?'제한 없음':null):packet[item];
- if(value===null||value===undefined)return '오류';
- return `${value} (${Math.max(0,Math.round(age/1000))}초 전)`;
+ if(value===null||value===undefined)return '오류'; // 0 (e.g. 0 km) is a real value, not "missing"
+ if(item==='rangeRemainingKm'&&(!Number.isFinite(value)||value<0||value>1500))return '오류';
+ const shown=item==='rangeRemainingKm'?`${value.toLocaleString('ko-KR',{maximumFractionDigits:2})} km`:value;
+ return `${shown} (${Math.max(0,Math.round(age/1000))}초 전)`;
 }
 export function distanceStatus(packet,now=Date.now()){
  if(!isOdometerPacket(packet))return {state:'waiting',value:'—',message:'Android SDK 응답 대기',support:'확인 전',via:'—',updates:0,valueChanges:null,time:'—'};
@@ -41,7 +44,7 @@ export function mountDistanceMonitor(doc,win){
  for(const [k] of SIGNAL_ITEMS)keepSignal(win.__bungbungVehicleItems?.[k]);
  const update=()=>{const s=distanceStatus(packet);panel.dataset.state=s.state;panel.querySelector('#sdk-distance').textContent=s.value;panel.querySelector('#sdk-state').textContent=s.message;panel.querySelector('#sdk-detail').textContent=`${s.support} · ${s.via} · 알림 수신 ${s.updates}회 · ${s.valueChanges===null?'값 변경 확인 전':`값 변경 ${s.valueChanges}회`} · 마지막 수신 ${s.time}`;
   // One line (same panel height as before): safety-signal states, then the ODO note.
-  panel.querySelector('#sdk-signals').textContent=SIGNAL_ITEMS.map(([k,label])=>`${label} · ${signalStatus(k,signals.get(k))}`).join(' / ')+' · ODO는 확인용(성장 계산에 아직 안 씀)';};
+  panel.querySelector('#sdk-signals').textContent=SIGNAL_ITEMS.map(([k,label])=>`${label} · ${signalStatus(k,signals.get(k))}`).join(' / ')+(win.__bungbungGrowthNote?' · '+win.__bungbungGrowthNote:'');};
  // Other items share the event: ODO packets update the distance, safety signals update their own line.
  const receive=e=>{const p=e?.detail;if(isOdometerPacket(p))packet=p;else keepSignal(p);update();};
  win.addEventListener('bungbung-vehicle',receive);const timer=win.setInterval(update,1000);update();

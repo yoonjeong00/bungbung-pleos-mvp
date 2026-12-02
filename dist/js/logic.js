@@ -1,5 +1,5 @@
-import {cleanPetName} from './onboarding.js?v=20261125-r3';
-import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261125-r3';
+import {cleanPetName} from './onboarding.js?v=20261202-r4';
+import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261202-r4';
 // TEAM 2: pure state and persistence boundary. Demo thresholds, not diagnostic rules.
 export const stages=[{name:'알',km:0},{name:'아기',km:0},{name:'어린이',km:300},{name:'청소년',km:2000},{name:'어른',km:6000}];
 // Highest stage number comes from the list length (0 = 알 ... 4 = 어른). Keep only stages in `stages`.
@@ -12,12 +12,18 @@ export function stageForDistance(km){
  for(let i=1;i<stages.length;i++)if(km>=stages[i].km)stage=i;
  return stage;
 }
-export const initial=()=>({petName:'토토',onboardingComplete:false,baseOdo:10000,hat:'none',badges:[],badgeEarnedAt:{},items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
+// baseOdo: mock/demo hatch ODO (unchanged). realBaseOdo/realCarryKm: real-car growth anchor (spec 6.2, 2026-12-02).
+// realBaseOdo = first valid real ODO after the first meeting (0 km is valid); realCarryKm = distance already earned then.
+export const initial=()=>({petName:'토토',onboardingComplete:false,baseOdo:10000,realBaseOdo:null,realCarryKm:0,hat:'none',badges:[],badgeEarnedAt:{},items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
 const limits={odometerKm:[0,999999],tripDistanceKm:[0,2000],tripTimeMin:[0,1440],rangeRemainingKm:[0,1500],outsideTempC:[-40,60]};
 // How long a real (bridge) value stays valid without a new successful read (VEHICLE_BRIDGE_CONTRACT.md 0장).
 // Java re-reads safety signals every 5 s and ODO every 15 s.
 export const REAL_MAX_AGE_MS=Object.freeze({default:15000,odometerKm:45000});
 export const realMaxAgeMs=k=>REAL_MAX_AGE_MS[k]??REAL_MAX_AGE_MS.default;
+// While the app is open, a real ODO that rises more than this in one step is not credited to growth (spec 6.2).
+export const ODO_JUMP_LIMIT_KM=1000;
+// 0 km is a valid ODO. Never test ODO values for truthiness.
+export const validOdo=n=>Number.isFinite(n)&&n>=0&&n<=limits.odometerKm[1];
 export function signalValid(v,k,now=Date.now()){
  const status=v.dataStatus?.[k];
  if(status&&status!=='OK')return false;
@@ -39,12 +45,22 @@ export function derive(v,s){
  // Spec 6.2: growth distance pauses ONLY while the restriction signal is missing/stale or a red warning is on.
  // A real car reports uxRestricted:true the whole time it drives, so "restricted" must never pause growth.
  const distanceHold=!restrictionKnown||dangerous;
- const odo=readValue(v,'odometerKm');
- const rawDistance=odo===null?null:Math.max(0,odo-s.baseOdo);
- const distance=rawDistance===null?null:distanceHold?Math.max(0,s.maxDistanceKm||0):Math.max(0,s.maxDistanceKm||0,rawDistance);
+ // Growth distance (spec 6.2). A real ODO is never subtracted from the mock baseOdo (10,000): that would
+ // jump a real car straight to adult. Real ODO counts only from the real anchor; mock ODO keeps the old rule.
+ const odo=readValue(v,'odometerKm'),realOdo=originOf(v,'odometerKm')==='real';
+ const earned=Math.max(0,s.maxDistanceKm||0),anchored=validOdo(s.realBaseOdo);
+ const rawDistance=odo===null?null:realOdo
+  ?(anchored?Math.max(0,s.realCarryKm||0)+Math.max(0,odo-s.realBaseOdo):null)
+  :Math.max(0,odo-s.baseOdo);
+ // A real car keeps what it earned when the ODO is missing, stale, not anchored yet, or below the anchor.
+ const distance=rawDistance===null?(realOdo?earned:null):distanceHold?earned:Math.max(earned,rawDistance);
+ // Screen shows "함께 달린 거리 준비 중" until the real anchor exists.
+ const distancePending=realOdo&&!anchored;
  const rawStage=stageForDistance(distance);
  const stage=Math.max(rawStage,s.ackStage||1),range=readValue(v,'rangeRemainingKm');
- return {restricted,dangerous,warningUnknown,distanceHold,parked:!restricted&&!dangerous&&v.uxRestricted===false&&signalValid(v,'gear')&&v.gear==='P',distance,rawStage,stage,range,hungry:range!==null&&range<FUEL_THRESHOLDS.lowFuelKm,temp:readValue(v,'outsideTempC'),next:stages[stage+1]||null};
+ // Real range is display-only (spec 10.1, 2026-12-02): hunger/low fuel/refuel/rewards use mock range only.
+ const demoRange=originOf(v,'rangeRemainingKm')==='mock'?range:null;
+ return {restricted,dangerous,warningUnknown,distanceHold,parked:!restricted&&!dangerous&&v.uxRestricted===false&&signalValid(v,'gear')&&v.gear==='P',distance,distancePending,realOdoKm:realOdo?odo:null,rawStage,stage,range,demoRange,hungry:demoRange!==null&&demoRange<FUEL_THRESHOLDS.lowFuelKm,temp:readValue(v,'outsideTempC'),next:stages[stage+1]||null};
 }
 const eventTypes=['recovery','growth','summary','birth'];
 const badgeIds=['first','meal','grow','cold'];
@@ -70,7 +86,11 @@ export function load(){
    petName:cleanPetName(r.petName),
    // Existing valid saves predate onboarding; never reset their pet.
    onboardingComplete:typeof r.onboardingComplete==='boolean'?r.onboardingComplete:['baseOdo','ackStage','hat','vehicleSnapshot'].some(key=>Object.hasOwn(r,key)),
-   baseOdo:Number.isFinite(r.baseOdo)&&r.baseOdo>=0&&r.baseOdo<=999999?r.baseOdo:s.baseOdo,
+   baseOdo:validOdo(r.baseOdo)?r.baseOdo:s.baseOdo,
+   // Real anchor (new 2026-12-02). Old saves have none → null/0 → anchored at the next valid real ODO.
+   // The carried distance can never exceed what the save had actually earned.
+   realBaseOdo:validOdo(r.realBaseOdo)?r.realBaseOdo:null,
+   realCarryKm:validOdo(r.realBaseOdo)&&Number.isFinite(r.realCarryKm)&&r.realCarryKm>=0?Math.min(r.realCarryKm,Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0)):0,
    hat:['none','cap','flower','scarf'].includes(r.hat)?r.hat:'none',badges,
    badgeEarnedAt:Object.fromEntries(badges.filter(id=>Number.isFinite(r.badgeEarnedAt?.[id])&&r.badgeEarnedAt[id]>0).map(id=>[id,r.badgeEarnedAt[id]])),
    items:[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...(badges.includes('meal')?['bowl']:[])])],

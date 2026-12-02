@@ -1,5 +1,5 @@
-import {derive,readValue} from './logic.js?v=20261125-r3';
-import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261125-r3';
+import {derive,readValue,validOdo,ODO_JUMP_LIMIT_KM} from './logic.js?v=20261202-r4';
+import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261202-r4';
 // Spec 13.1 (2026-11-25): real vehicle values are never saved. The saved snapshot is the previous snapshot
 // with only the mock items overwritten; `origin` itself is never saved, so the format stays the same.
 function snapshotForSave(previous,vehicle){
@@ -25,18 +25,45 @@ export function addBadge(s,id,at=Date.now()){
  if(!s.badges.includes(id)){s.badges.push(id);(s.badgeEarnedAt??={})[id]=at}
 }
 export function enqueue(s,type){if(eventTypes.includes(type)&&s.activeEvent!==type&&!s.queuedEvents.includes(type))s.queuedEvents.push(type)}
+// Real-car growth anchor (spec 6.2, 2026-12-02). Runs before distance is recorded.
+// - Anchor = the first valid real ODO after the first meeting (0 km counts). Restriction signal not required.
+//   Distance already earned is carried, so connecting a 45,000 km car adds 0 km.
+// - While the app is open, a real ODO rising more than ODO_JUMP_LIMIT_KM in one step is not credited:
+//   the anchor moves to the new reading and the jump is reported (d.odoJump) for the SDK panel.
+// The last real reading lives only in the returned `d` (never saved), so the check restarts with the app.
+function anchorRealOdo(s,previous,vehicle,d){
+ const last=Number.isFinite(previous?.lastRealOdoKm)?previous.lastRealOdoKm:null;
+ let odoJump=previous?.odoJump??null,changed=false;
+ const odo=d.realOdoKm;
+ if(odo!==null){
+  const anchored=validOdo(s.realBaseOdo);
+  if(anchored&&last!==null&&odo-last>ODO_JUMP_LIMIT_KM){
+   odoJump={fromKm:last,toKm:odo};
+   s.realCarryKm=Math.max(0,s.maxDistanceKm||0);s.realBaseOdo=odo;changed=true;
+  }else if(!anchored&&s.onboardingComplete===true){
+   s.realBaseOdo=odo;s.realCarryKm=Math.max(0,s.maxDistanceKm||0);changed=true;
+  }
+ }
+ return {changed,odoJump,lastRealOdoKm:odo!==null?odo:last};
+}
 export function advance(s,previous,vehicle,{detect=true,now=Date.now()}={}){
- const d=derive(vehicle,s);
+ let d=derive(vehicle,s);
+ const anchor=anchorRealOdo(s,previous,vehicle,d);
+ if(anchor.changed)d=derive(vehicle,s);
+ d.lastRealOdoKm=anchor.lastRealOdoKm;d.odoJump=anchor.odoJump;
  if(!d.distanceHold&&d.distance!==null)s.maxDistanceKm=Math.max(s.maxDistanceKm||0,d.distance);
  if(detect&&!d.distanceHold){
   // Keep the low-range observation until a meaningful total increase occurs.
   // This is a mock heuristic, not a claim that range alone proves a real refuel.
-  const lows=[s.lowRangeKm,previous?.range,d.range].filter(n=>Number.isFinite(n)&&n>=0&&n<FUEL_THRESHOLDS.lowFuelKm);
-  if(lows.length)s.lowRangeKm=Math.min(...lows);
-  if(Number.isFinite(s.lowRangeKm)&&d.range!==null&&d.range-s.lowRangeKm>=FUEL_THRESHOLDS.refuelJumpKm){
-   s.refuelDetails={beforeKm:s.lowRangeKm,afterKm:d.range};s.lowRangeKm=null;
-   enqueue(s,'recovery');addBadge(s,'meal',now);
-   s.items??=[];if(!s.items.includes('bowl'))s.items.push('bowl');
+  // Real range is display-only (spec 10.1): only mock range (demoRange) can latch low fuel or reward a refuel.
+  if(originOf(vehicle,'rangeRemainingKm')==='mock'){
+   const lows=[s.lowRangeKm,previous?.demoRange,d.demoRange].filter(n=>Number.isFinite(n)&&n>=0&&n<FUEL_THRESHOLDS.lowFuelKm);
+   if(lows.length)s.lowRangeKm=Math.min(...lows);
+   if(Number.isFinite(s.lowRangeKm)&&d.demoRange!==null&&d.demoRange-s.lowRangeKm>=FUEL_THRESHOLDS.refuelJumpKm){
+    s.refuelDetails={beforeKm:s.lowRangeKm,afterKm:d.demoRange};s.lowRangeKm=null;
+    enqueue(s,'recovery');addBadge(s,'meal',now);
+    s.items??=[];if(!s.items.includes('bowl'))s.items.push('bowl');
+   }
   }
   s.pendingGrowthStage=Math.max(s.ackStage||1,s.pendingGrowthStage||1,d.stage);
   if(s.pendingGrowthStage>s.ackStage)enqueue(s,'growth');
@@ -51,7 +78,7 @@ export function advance(s,previous,vehicle,{detect=true,now=Date.now()}={}){
   }
  }else if(!detect){
   // An explicit fixture reset must not inherit a prior low-fuel latch.
-  s.lowRangeKm=d.hungry?d.range:null;
+  s.lowRangeKm=d.hungry?d.demoRange:null;
   s.pendingGrowthStage=Math.max(s.ackStage||1,d.stage||1);
  }
  s.vehicleSnapshot=snapshotForSave(s.vehicleSnapshot,vehicle);
