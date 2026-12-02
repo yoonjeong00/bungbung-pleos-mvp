@@ -1,13 +1,13 @@
-import {installRecording} from './recording.js?v=20261202-r4';
-import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261202-r4';
-import {DemoSession} from './demo-session.js?v=20261202-r4';
-import {PresentationController} from './presentation.js?v=20261202-r4';
-import {art as artwork} from './hmi-art.js?v=20261202-r4';
-import {icon} from './hmi-icons.js?v=20261202-r4';
-import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261202-r4';
-import {derive,initial,load,save,stages,readValue,signalValid} from './logic.js?v=20261202-r4';
-import {advance,takeEvent,completeEvent,enqueue} from './state-machine.js?v=20261202-r4';
-import {createLiveConnector} from './vehicle-live.js?v=20261202-r4';
+import {installRecording} from './recording.js?v=20261203-r5';
+import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261203-r5';
+import {DemoSession} from './demo-session.js?v=20261203-r5';
+import {PresentationController} from './presentation.js?v=20261203-r5';
+import {art as artwork} from './hmi-art.js?v=20261203-r5';
+import {icon} from './hmi-icons.js?v=20261203-r5';
+import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261203-r5';
+import {derive,initial,load,save,stages,readValue,signalValid} from './logic.js?v=20261203-r5';
+import {advance,takeEvent,completeEvent,enqueue} from './state-machine.js?v=20261203-r5';
+import {createLiveConnector} from './vehicle-live.js?v=20261203-r5';
 const art=(n,c='')=>artwork(n,`art ${c}`),$=s=>document.querySelector(s),fmt=n=>n===null?'—':Math.round(n).toLocaleString('ko-KR');
 let adbSimulation=false;
 const recordingMode=new URLSearchParams(location.search).get('record')==='1';
@@ -40,8 +40,10 @@ function rail(){return `<aside class="vehicle-rail"><div class="rail-top"><span 
 function tabs(){return `<nav class="app-tabs" aria-label="앱 메뉴">${[['home','home','내 방'],['growth','growth','성장 기록'],['closet','closet','꾸미기']].map(([id,i,t])=>`<button data-page="${id}" class="${page===id||(page==='badges'&&id==='growth')?'active':''}">${icon(i)}${t}</button>`).join('')}</nav>`}
 function heading(title,sub='',back=false,extra=''){return `<div class="page-heading">${back?btn(icon('back'),'back','back'):''}<h1>${title}</h1>${sub?`<p class="subtitle">${sub}</p>`:''}${extra}</div>`}
 function home(){return `${heading(escapeHtml(s.petName||'토토')+petParticle(s.petName,'과','와')+' 잠시 쉬어가요',d.temp!==null&&d.temp<=TEMP_THRESHOLDS.coldMaxC?'추운 날이에요 · 따뜻하게 챙겨 입어요':'',false,btn('이름 바꾸기','rename','rename-button'))}<div class="page-content home-layout"><div class="room-stage"><img class="room-image" src="hmi-assets/home-room.png" alt="하얀 음악방에서 쉬는 두 귀의 토토"><button class="room-pet-button" data-action="pet" aria-label="토토 쓰다듬기"></button><div class="room-distance">함께 달린 거리<b>${distanceText()}</b></div><div class="room-level">${icon('growth')}<b>Lv.${d.stage} ${stages[d.stage].name}</b>${bar()}<span>${d.next?`다음 성장까지 ${d.distancePending?'준비 중':remaining()+' km'}`:'모든 성장 완료'}</span></div></div><div class="home-side"><button class="metric-link surface" data-page="range">${icon('fuel')}<span>주행 가능 거리<strong>${fmt(d.range)} km</strong></span>${icon('right','chev')}</button><button class="metric-link surface" data-action="summary">${icon('route')}<span>오늘의 주행<strong>${fmt(readValue(v,'tripDistanceKm'))} km · ${fmt(readValue(v,'tripTimeMin'))}분</strong></span>${icon('right','chev')}</button><div class="closet-shortcut surface"><div class="mini-items">${art('headphones')}${art('cap')}</div><small>적용 소품: ${items.find(([id])=>id===(s.hat==='none'?'headphones':s.hat))?.[1]||'헤드폰'} · 방은 대표 이미지(성장·착용 합성 준비 중)</small>${btn('옷장 열기　'+icon('right'),'closet')}</div></div></div>${tabs()}`}
-function growth(){return `${heading('함께 자라는 토토',`함께 달린 거리 ${distanceText()}`)}<div class="page-content growth-layout"><div class="growth-cards">${stages.slice(1).map((stage,i)=>`<button data-stage="${i+1}" class="growth-card surface ${d.stage===i+1?'current':d.stage<i+1?'future':''}">${art('stage'+(i+1),'stage-art')}<h2>0${i+1} ${stage.name}</h2><p>${i?fmt(stage.km)+' km':'첫 만남'}</p></button>`).join('')}</div><div class="growth-progress surface">${d.next?`다음 성장까지 ${d.distancePending?'준비 중':remaining()+' km'}`:'토토가 어른이 되었어요'}${bar()}</div><div class="badge-strip">${badges.slice(0,3).map(([id,name])=>`<button data-badge="${id}">${art('badge-'+id)}${name}</button>`).join('')}</div></div>${tabs()}`}
-function badgePage(){const b=badges.find(x=>x[0]===selectedBadge),owned=s.badges.includes(b[0]);return `${heading('배지 도감','함께 만든 작은 기록',true,`<span class="count">획득한 배지 <b>${s.badges.length} / 6</b></span>`)}<div class="page-content badge-layout"><div class="badge-grid">${badges.map(([id,name])=>`<button data-badge="${id}" class="badge-card surface ${id===selectedBadge?'selected':''}">${art('badge-'+id)}<span>${name}</span>${s.badges.includes(id)?'':icon('lock','lock')}</button>`).join('')}</div><div class="badge-detail surface">${art('badge-'+b[0])}<h2>${b[1]}</h2><p>${b[2]}</p><span class="status-pill ${owned?'':'preview'}">${icon(owned?'check':'lock')}${owned?'획득 완료':['time','mileage'].includes(b[0])?'준비 중':'아직 잠겨 있어요'}</span>${art('stage3','detail-pet')}</div></div>${tabs()}`}
+function growth(){return `${heading('함께 자라는 토토',`함께 달린 거리 ${distanceText()}`)}<div class="page-content growth-layout"><div class="growth-cards">${stages.slice(1).map((stage,i)=>`<button data-stage="${i+1}" class="growth-card surface ${d.stage===i+1?'current':d.stage<i+1?'future':''}">${art('stage'+(i+1),'stage-art')}<h2>0${i+1} ${stage.name}</h2><p>${i?fmt(stage.km)+' km':'첫 만남'}</p></button>`).join('')}</div><div class="growth-progress surface">${d.next?`다음 성장까지 ${d.distancePending?'준비 중':remaining()+' km'}`:'토토가 어른이 되었어요'}${bar()}</div><div class="badge-strip">${badges.slice(0,3).map(([id,name])=>{const owned=s.badges.includes(id);return `<button data-badge="${id}" class="${owned?'':'badge-locked'}" aria-label="${name}${owned?'':' · 잠김'}">${art('badge-'+id)}${name}${owned?'':icon('lock','lock')}</button>`}).join('')}</div></div>${tabs()}`}
+// Earned date (badgeEarnedAt, saved since the badge was given). Older saves may not have one.
+const earnedDate=id=>{const at=s.badgeEarnedAt?.[id];return Number.isFinite(at)&&at>0?new Date(at).toLocaleDateString('ko-KR'):''};
+function badgePage(){const b=badges.find(x=>x[0]===selectedBadge),owned=s.badges.includes(b[0]);return `${heading('배지 도감','함께 만든 작은 기록',true,`<span class="count">획득한 배지 <b>${s.badges.filter(id=>badges.some(([b])=>b===id)).length} / ${badges.length}</b></span>`)}<div class="page-content badge-layout"><div class="badge-grid">${badges.map(([id,name])=>`<button data-badge="${id}" class="badge-card surface ${id===selectedBadge?'selected':''}">${art('badge-'+id)}<span>${name}</span>${s.badges.includes(id)?'':icon('lock','lock')}</button>`).join('')}</div><div class="badge-detail surface">${art('badge-'+b[0])}<h2>${b[1]}</h2><p>${b[2]}</p><span class="status-pill ${owned?'':'preview'}">${icon(owned?'check':'lock')}${owned?'획득 완료'+(earnedDate(b[0])?' · '+earnedDate(b[0]):''):['time','mileage'].includes(b[0])?'준비 중':'아직 잠겨 있어요'}</span>${art('stage3','detail-pet')}</div></div>${tabs()}`}
 function fittingArt(){return art(pending==='cap'?'wardrobe':'stage'+d.stage)+(pending!=='cap'&&pending!=='headphones'?art(pending,'fitting-overlay'):'')}
 function updateItemSelection(){
  const owned=s.items.includes(pending),item=items.find(([id])=>id===pending);
@@ -61,7 +63,7 @@ if(type==='summary')return `${heading('오늘도 함께 달렸어요','토토와
 return `${heading(type==='birth'?'토토와의 첫 만남':'함께 달리며 자랐어요')}<div class="page-content simple-event growth-enter">${art('stage'+(type==='birth'?1:shownStage))}<h2>${type==='birth'?'안녕, 나는 토토야!':stages[shownStage].name+' 토토로 성장했어요'}</h2><p>${type==='birth'?'우리 함께 달려볼까요?':fmt(d.distance)+' km의 동행을 기억할게요'}</p>${btn('함께하기','confirm')}</div>`}
 // Team driving artwork, adapted to the current isolated demo session and acknowledged stage.
 // Refuel moment: shown for a short fixed time after the range jumps up, then one re-render clears it (no animation).
-// Parked touch reaction in Toto's voice (spec 7.2 / 13.3 N3). Uses FUEL_THRESHOLDS, not logic.js d.hungry.
+// Parked touch reaction in Toto's voice (spec 7.4 / 13.3 N3). Uses FUEL_THRESHOLDS, not logic.js d.hungry.
 const petLine=()=>d.demoRange!==null&&d.demoRange<FUEL_THRESHOLDS.lowFuelKm?'배고파… 주유소 들를까?':d.demoRange!==null&&d.demoRange<FUEL_THRESHOLDS.hungryKm?`출출해… 주행 가능 ${fmt(d.range)}km`:'같이 쉬니까 좋다!';
 // Rain comes from wiper data: any state other than OFF counts as rain (spec 5.1).
 const raining=()=>signalValid(v,'wiperState')&&['INT','LOW','HIGH'].includes(v.wiperState);

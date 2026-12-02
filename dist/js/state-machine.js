@@ -1,5 +1,5 @@
-import {derive,readValue,validOdo,ODO_JUMP_LIMIT_KM} from './logic.js?v=20261202-r4';
-import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261202-r4';
+import {derive,readValue,validOdo,ODO_JUMP_LIMIT_KM} from './logic.js?v=20261203-r5';
+import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261203-r5';
 // Spec 13.1 (2026-11-25): real vehicle values are never saved. The saved snapshot is the previous snapshot
 // with only the mock items overwritten; `origin` itself is never saved, so the format stays the same.
 function snapshotForSave(previous,vehicle){
@@ -73,7 +73,8 @@ export function advance(s,previous,vehicle,{detect=true,now=Date.now()}={}){
    addBadge(s,'first',now);
    if(d.temp!==null&&d.temp<=TEMP_THRESHOLDS.coldMaxC){
     addBadge(s,'cold',now);
-    s.items??=[];if(!s.items.includes('scarf'))s.items.push('scarf');
+    // Cold-day reward is the knit hat (2026-12). Older pets with the badge get it in load().
+    s.items??=[];if(!s.items.includes('knit'))s.items.push('knit');
    }
   }
  }else if(!detect){

@@ -239,3 +239,7 @@ body .drive-app .drive-character:is(.cutout-scene,.mood-scene,.departure-scene){
 /* N9: keep the Toto line on one line in the web demo; if space runs out the stage label moves to the next line instead. */
 body:not(.android-app) .drive-message{flex-wrap:wrap}
 body:not(.android-app) .drive-message>span{white-space:nowrap}
+/* rewards-1: badges not earned yet look locked on the growth page strip (icon + dimmed art, not colour alone). */
+.badge-strip .badge-locked .art{opacity:.45;filter:grayscale(1)}
+.badge-strip .badge-locked{color:#727783}
+.badge-strip .lock{width:1.2cqw;height:1.2cqw;color:#727783}
