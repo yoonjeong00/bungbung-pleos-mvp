@@ -1,5 +1,5 @@
-import {originOf} from './vehicle.js?v=20261203-hatch';
-import {signalValid} from './logic.js?v=20261203-hatch';
+import {originOf} from './vehicle.js?v=20261203-parked-ui';
+import {signalValid} from './logic.js?v=20261203-parked-ui';
 
 // Presentation only. The existing state machine alone creates and acknowledges growth.
 export function canPlayChildMotion({vehicle:v,derived:d,state:s,visible,foreground,live,preview,reduced},now=Date.now()){

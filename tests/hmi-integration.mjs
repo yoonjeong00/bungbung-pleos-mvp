@@ -26,6 +26,21 @@ globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.
 await import('../dist/js/hmi-app.js');
 assert.ok(node('body').classes.has('embedded'),'Android query hides the external frame');
 assert.match(node('#screen-body').innerHTML,/25 km/,'first render preserves saved distance');
+const markup=()=>node('#screen-body').innerHTML;
+const pageClick=page=>node('#screen-body').listeners.click({target:{closest:()=>({dataset:{page}})}});
+const growthCards=()=>[...markup().matchAll(/<button data-stage="(\d)"[\s\S]*?<\/button>/g)].map(m=>m[0]);
+assert.match(markup(),/class="room-stage"[\s\S]*?<\/b><\/div><\/div>\s*<div class="room-level surface">/,'room closes before the level row');
+assert.match(markup(),/data-action="summary">[\s\S]*?parked-ui\/route\.png/);
+assert.match(markup(),/data-page="closet">[\s\S]*?parked-ui\/closet\.png/);
+assert.match(markup(),/선택한 소품: 머플러/);
+pageClick('growth');
+assert.equal(growthCards().length,4);
+assert.match(growthCards()[0],/data-art="stage1"/);
+for(const card of growthCards().slice(1)){
+ assert.match(card,/parked-ui\/lock\.png/);
+ assert.doesNotMatch(card,/data-art="stage|cutouts\/stage/);
+}
+pageClick('home');
 const before=storage.get('bungbung-v1');
 previews.find(x=>x.dataset.preview==='recovery').onclick();
 assert.match(node('#screen-body').innerHTML,/냠냠/);
@@ -51,6 +66,10 @@ assert.match(node('#screen-body').innerHTML,/성장 단계: 아기/,'unacknowled
 assert.doesNotMatch(node('#screen-body').innerHTML,/성장 단계: 어린이/);
 manual({gear:'P',odometerKm:'10300'});assert.match(node('#screen-body').innerHTML,/어린이 토토로 성장/,'growth resumes in P');
 click('confirm');click('pet');assert.equal(node('.room-stage').children.length,1);
+pageClick('growth');
+assert.match(growthCards()[1],/data-art="stage2"/,'child art appears only after acknowledging growth');
+for(const card of growthCards().slice(2))assert.match(card,/parked-ui\/lock\.png/);
+pageClick('home');
 document.hidden=true;documentListeners.visibilitychange();assert.equal(node('.room-stage').children.length,0,'background transition cancels touch presentation');
 document.hidden=false;documentListeners.visibilitychange();click('pet');manual({gear:'D'});assert.equal(node('.room-stage').children.length,0,'leaving P cancels touch');
 manual({uxRestricted:'null'});assert.match(node('#screen-body').innerHTML,/차량 상태를 확인/,'missing restriction signal fails closed');
@@ -63,7 +82,8 @@ previews.find(x=>x.dataset.preview==='closet').onclick();
 const screenBefore=node('#screen-body').innerHTML;
 node('#screen-body').listeners.click({target:{closest:()=>({dataset:{item:'scarf'}})}});
 assert.equal(node('#screen-body').innerHTML,screenBefore,'item selection preserves screen root');
-assert.match(node('.fitting-art').innerHTML,/data-art="scarf"/);
+assert.match(screenBefore,/class="fitting-art">[^<]*<img[^>]+data-art="stage3"[^>]*><\/div><div class="fitting-caption"><b>토토 기본 모습<\/b>/);
+assert.equal(node('.fitting-art').innerHTML,'','selecting an accessory must not change the base portrait');
 assert.match(node('.fitting-name').textContent,/머플러/);
 click('apply');assert.equal(node('#screen-body').innerHTML,screenBefore,'apply preserves screen root');
 node('#demo-return').onclick();
