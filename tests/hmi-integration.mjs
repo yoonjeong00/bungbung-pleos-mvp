@@ -29,10 +29,18 @@ assert.match(node('#screen-body').innerHTML,/25 km/,'first render preserves save
 const markup=()=>node('#screen-body').innerHTML;
 const pageClick=page=>node('#screen-body').listeners.click({target:{closest:()=>({dataset:{page}})}});
 const growthCards=()=>[...markup().matchAll(/<button data-stage="(\d)"[\s\S]*?<\/button>/g)].map(m=>m[0]);
-assert.match(markup(),/class="room-stage"[\s\S]*?<\/b><\/div><\/div>\s*<div class="room-level surface">/,'room closes before the level row');
+assert.match(markup(),/class="room-stage"[\s\S]*?<\/button><\/div>\s*<div class="room-level surface">/,'room closes before the level row');
 assert.match(markup(),/data-action="summary">[\s\S]*?parked-ui\/route\.png/);
 assert.match(markup(),/data-page="closet">[\s\S]*?parked-ui\/closet\.png/);
 assert.match(markup(),/선택한 소품: 머플러/);
+assert.doesNotMatch(markup(),/class="room-distance"/,'distance does not overlay the artwork');
+assert.match(markup(),/class="room-level-detail">함께 25 km · 다음 성장까지 275 km/);
+node('#screen-body').listeners.click({target:{closest:()=>({dataset:{action:'summary'}})}});
+assert.match(markup(),/data-action="summary-range"/,'range stays reachable under Today’s Drive');
+node('#screen-body').listeners.click({target:{closest:()=>({dataset:{action:'summary-range'}})}});
+assert.match(markup(),/class="page-content metric-detail"/);
+pageClick('home');
+
 pageClick('growth');
 assert.equal(growthCards().length,4);
 assert.match(growthCards()[0],/data-art="stage1"/);

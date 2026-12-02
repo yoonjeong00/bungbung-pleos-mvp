@@ -307,3 +307,67 @@ body:not(.android-app) .drive-message>span{white-space:nowrap}
  body.android-app .growth-card{min-height:80px}
  body.android-app .stage-lock{max-width:56px}
 }
+
+/* Match the approved parked-home composition. Limit the crop to its fixed reference frame. */
+.app-window--room,body.android-app .app-window--room{background:#edf0f6;scrollbar-width:none;padding:2.3cqw 2.7cqw 1.7cqw}
+.app-window--room .room-home-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.4cqw;margin:0 0 1.35cqw;color:#20293b;flex:none}
+.room-home-head h1{margin:.25em 0 .2em;font-size:3cqw;line-height:1.16;letter-spacing:-.045em;overflow-wrap:anywhere}
+.room-home-head p,.room-eyebrow{margin:0;color:#4f5e7e;font-size:1.12cqw;font-weight:600}
+.room-eyebrow span{padding:0 .7em;color:#64738c}
+.room-home-status{display:flex;align-items:center;gap:.7cqw;flex:none}
+.room-home-status .parked-chip{margin:0;padding:.62cqw .95cqw;background:#e1e7ff;color:#2947c7;border-radius:99px;box-shadow:none;font-size:1.02cqw;font-weight:700;white-space:nowrap}
+.room-home-status .rename-button{padding:.35cqw .6cqw;min-height:0;font-size:.94cqw;color:#596989;background:none;border:0;box-shadow:none}
+.app-window--room .home-layout{grid-template-columns:minmax(0,2.36fr) minmax(0,1fr);grid-template-rows:auto;align-content:start;align-items:center;gap:1.65cqw;flex:none}
+.app-window--room .home-room{grid-template-rows:auto auto;gap:.8cqw}
+.app-window--room .room-stage{aspect-ratio:781 / 370;border-radius:2cqw;min-height:0}
+.app-window--room .room-image{display:block;position:absolute;inset:0;object-fit:cover;object-position:center 47%}
+.app-window--room .room-level{grid-template-columns:auto minmax(2cqw,1fr) auto;gap:1.15cqw;padding:.85cqw 1.18cqw;background:#fff;border:1px solid #dce2f1;border-radius:1.45cqw;box-shadow:none;color:#25324a;min-height:3.95cqw}
+.app-window--room .room-level b{font-size:1.23cqw;white-space:nowrap}
+.app-window--room .room-level .progress{grid-column:auto;height:clamp(4px,.58cqw,10px);background:#dce2f2;box-shadow:none}
+.app-window--room .room-level .progress i{background:#4657e9}
+.room-level-detail{font-size:1.04cqw;font-weight:600;color:#4f5e7e;white-space:nowrap}
+.app-window--room .home-side{display:flex;flex-direction:column;gap:1.08cqw}
+.app-window--room .home-side>h2{margin:0;padding:0 .14cqw;font-size:1.06cqw;color:#4b5979}
+.app-window--room .parked-link{display:grid;gap:.68cqw;padding:1.58cqw 1.62cqw;background:#fff;border:1px solid #dbe2f2;border-radius:1.7cqw;box-shadow:0 .35cqw 1cqw #333f7520;text-align:left;color:#20293b}
+.parked-link-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1.05cqw}
+.parked-icon-tile{display:grid;place-items:center;background:#edf0ff;border-radius:1.12cqw;width:4.45cqw;height:4.45cqw}
+.app-window--room .parked-card-icon{width:76%;height:76%}
+.app-window--room .parked-link strong{font-size:1.76cqw;line-height:1.2}
+.parked-link-head .chev{color:#3c51dc;width:1.15cqw;height:1.15cqw}
+.parked-link-meta{font-size:1.15cqw;line-height:1.6;color:#4f5e7e;overflow-wrap:anywhere}
+.app-window--room .app-tabs{margin-top:1.3cqw;min-height:4.4cqw;padding:.3cqw;border:0;background:#e6eaf5;box-shadow:none;border-radius:1.22cqw}
+.app-window--room .app-tabs button{color:#34445f;border-radius:.95cqw;font-weight:700}
+.app-window--room .app-tabs button.active{color:white;background:#4053e8;box-shadow:none}
+.app-window--room .app-tabs button:not(.active)+button:not(.active):before{display:none}
+.summary-range{flex:none;min-height:3cqw}
+@media(max-width:700px){
+ body.android-app .app-window--room{min-height:100%;padding:14px}
+ body.android-app .app-window--room .room-home-head{margin-bottom:12px}
+ body.android-app .room-home-head h1{font-size:clamp(18px,4.9vw,30px)}
+ body.android-app .room-home-head p,body.android-app .room-eyebrow{font-size:11px}
+ body.android-app .room-home-status{flex-direction:column-reverse;align-items:flex-end}
+ body.android-app .room-home-status .parked-chip,body.android-app .room-home-status .rename-button{font-size:11px;padding:4px 6px}
+ body.android-app .app-window--room .home-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+ body.android-app .app-window--room .room-stage{border-radius:14px}
+ body.android-app .app-window--room .room-level{grid-template-columns:auto minmax(25px,1fr);gap:4px 8px;padding:6px 9px;border-radius:9px}
+ body.android-app .app-window--room .room-level b{font-size:12px}
+ body.android-app .room-level-detail{grid-column:1/-1;font-size:11px}
+ body.android-app .app-window--room .home-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ body.android-app .app-window--room .home-side>h2{font-size:12px}
+ body.android-app .app-window--room .parked-link{padding:8px;min-height:64px;border-radius:10px}
+ body.android-app .app-window--room .parked-link strong{font-size:13px}
+ body.android-app .parked-icon-tile{width:24px;height:24px}
+ body.android-app .parked-link-head .chev{width:10px;height:10px}
+ body.android-app .parked-link-meta{font-size:11px}
+ body.android-app .app-window--room .app-tabs{min-height:44px}
+}
+/* Keep all three rows accessible even when the SDK review panel takes height. */
+.room-home-frame{container-type:inline-size;width:100%;margin-inline:auto;font-family:'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-synthesis:weight}
+.room-home-frame h1,.room-home-frame .parked-link strong{font-weight:800}
+@media(min-width:701px){
+ body.android-app .app-window--room{container-type:size}
+ body.android-app .room-home-frame{width:min(100%,195cqh)}
+}
+@media(max-width:700px){
+ body.android-app .app-window--room .room-stage{aspect-ratio:781 / 370}
+}
