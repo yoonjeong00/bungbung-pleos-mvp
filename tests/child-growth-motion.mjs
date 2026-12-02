@@ -41,6 +41,7 @@ a.allow(true);a.p.refresh();assert.equal(a.p.running,false);
 const b=harness();b.p.refresh();b.tick(4599);assert.equal(b.p.running,true);
 b.tick(4600);assert.deepEqual(b.counts(),{shows:1,reasons:['finished'],queued:0});
 const c=harness();c.p.refresh();c.p.stop();c.p.refresh();assert.deepEqual(c.counts(),{shows:1,reasons:['dismissed'],queued:0});
-assert.equal((childGrowthScene().match(/<i /g)||[]).length,14);
+assert.equal((childGrowthScene().match(/<i /g)||[]).length,20);
+assert.match(childGrowthScene(),/tg-fan-left[^]*tg-fan-right/);
 for(const src of CHILD_GROWTH_ART)assert.ok(existsSync(new URL('../dist/'+src,import.meta.url)));
 console.log('PASS child motion: eligible only with fresh real parked signals, stops safely, never repeats in a session, skips without writing growth');

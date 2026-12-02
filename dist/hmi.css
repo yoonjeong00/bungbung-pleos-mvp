@@ -254,12 +254,19 @@ body:not(.android-app) .drive-message>span{white-space:nowrap}
 .tg-child .tg-after{animation-duration:4s}
 .tg-glow{z-index:3;position:absolute;left:65%;bottom:5%;width:58%;height:78%;translate:-50% 0;border-radius:50%;background:radial-gradient(ellipse at 50% 68%,#fffdf5 0%,#fff1be 18%,#ffe4a37a 38%,transparent 66%);mix-blend-mode:screen;animation:tg-light 2s 1s both;pointer-events:none}
 .tg-child .tg-glow{animation-delay:.35s}
-.tg-confetti{position:absolute;left:65%;top:55%;z-index:1;pointer-events:none}
-.tg-confetti i{position:absolute;width:8px;height:5px;border-radius:2px;background:var(--c);opacity:0;animation:tg-confetti 1.55s calc(1.6s + var(--d)) ease-out both}
+.tg-confetti{position:absolute;inset:0;z-index:1;pointer-events:none}
+.tg-fan{position:absolute;top:58%}
+.tg-fan-left{left:57%}.tg-fan-right{left:73%}
+.tg-confetti i{position:absolute;width:clamp(7px,.72cqw,16px);height:clamp(5px,.48cqw,11px);border-radius:2px;background:var(--c);opacity:0;animation:tg-confetti 2.05s calc(1.9s + var(--d)) both}
+.tg-confetti i:nth-child(3n){border-radius:50%}
 @keyframes tg-before{0%,45%{opacity:1;transform:none}75%{opacity:1;transform:scale(1.02)}100%{opacity:0}}
 @keyframes tg-light{0%,18%,100%{opacity:0;transform:scale(.8)}54%{opacity:.82;transform:scale(1.12)}}
 @keyframes tg-hello{0%,43%{opacity:0;transform:scale(.9)}52%{opacity:1;transform:scale(1.01)}64%{transform:rotate(-2deg) translateY(-3%)}72%{transform:rotate(2.5deg)}80%{transform:rotate(-1.6deg) translateY(-2%)}88%,100%{opacity:1;transform:none}}
-@keyframes tg-confetti{0%{opacity:0;transform:none}14%{opacity:.9}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+@keyframes tg-confetti{
+ 0%{opacity:0;transform:scale(.4);animation-timing-function:cubic-bezier(.16,.8,.28,1)}
+ 56%{opacity:1;transform:translate(calc(var(--x)*1cqw),calc(var(--y)*1cqw)) rotate(var(--r));animation-timing-function:ease-in}
+ 100%{opacity:0;transform:translate(calc(var(--x)*1.12cqw),calc((var(--y) + 4)*1cqw)) rotate(calc(var(--r) + 45deg))}
+}
 /* Scene spans the right HMI panel; the separate status rail and dock are untouched. */
 .tg-panel{position:relative;isolation:isolate;min-height:0;overflow:hidden}
 .tg-panel .tg-scene{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;container-type:size}
