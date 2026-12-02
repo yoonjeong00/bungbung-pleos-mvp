@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {VehicleProvider,baseline,originOf,usesMockData,vehicleKeys} from '../dist/js/vehicle.js';
 import {derive,initial,signalValid,REAL_MAX_AGE_MS} from '../dist/js/logic.js';
 import {advance} from '../dist/js/state-machine.js';
-import {createLiveConnector,HELD_ITEMS} from '../dist/js/vehicle-live.js';
+import {createLiveConnector} from '../dist/js/vehicle-live.js';
 import {signalStatus} from '../dist/js/sdk-distance.js';
 let checks=0;const test=async(name,fn)=>{await fn();checks++;console.log('PASS',name)};
 let clock=1_764_000_000_000;const realNow=Date.now;Date.now=()=>clock;
@@ -108,11 +108,11 @@ await test('Start reads the per-item snapshot first, legacy ODO global only when
  const p2=liveProvider();const c2=createLiveConnector({win:fakeWin({__bungbungVehicle:{...pk('odometerKm',11000),item:undefined}}),provider:p2,isLive:()=>true,setTimer:()=>0,clearTimer(){}});c2.start();
  assert.equal(c2.remembered('odometerKm').patch.odometerKm,11000,'legacy packet (no item) is ODO');
 });
-await test('ODO is remembered but not applied (growth unchanged this step)',()=>{
- assert.deepEqual([...HELD_ITEMS],['odometerKm']);
+await test('Real ODO is applied in live mode but never grows Toto without the real anchor (2026-12-02)',()=>{
  const p=liveProvider();const c=createLiveConnector({win:fakeWin(),provider:p,isLive:()=>true,setTimer:()=>0,clearTimer(){}});
- c.accept(pk('odometerKm',45000));assert.equal(p.value.odometerKm,null);assert.equal(c.remembered('odometerKm').patch.odometerKm,45000);
- const s=initial();const d=advance(s,null,{...p.value});assert.equal(d.distance,null);assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);
+ c.accept(pk('odometerKm',45000));assert.equal(p.value.odometerKm,45000);assert.equal(originOf(p.value,'odometerKm'),'real');
+ const s=initial();const d=advance(s,null,{...p.value});assert.equal(d.distance,0,'before the first meeting: earned 0');assert.equal(d.distancePending,true);
+ assert.equal(s.realBaseOdo,null,'no anchor before the first meeting');assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);
 });
 await test('Older OK packet never replaces a newer one; failure packets always count',()=>{
  const p=liveProvider();const c=createLiveConnector({win:fakeWin(),provider:p,isLive:()=>true,setTimer:()=>0,clearTimer(){}});
@@ -175,9 +175,11 @@ await test('HMI live: restricted + no gear → drive screen without the signal-w
 await test('HMI live: not restricted + no gear → not the parked screen',()=>{
  send(pk('uxRestricted',false));assert.match(screen(),/drive-app/);assert.doesNotMatch(screen(),/잠시 쉬어가요/);
 });
-await test('HMI live: not restricted + P → parked screen; ODO packet does not move growth',()=>{
- send(pk('gear','P'));assert.match(screen(),/잠시 쉬어가요/);
- send(pk('odometerKm',45000));const s=JSON.parse(storage.get('bungbung-v1'));assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);assert.match(screen(),/잠시 쉬어가요/);
+await test('HMI live: not restricted + P → parked screen; a 45,000 km ODO anchors with 0 km earned',()=>{
+ send(pk('gear','P'));assert.match(screen(),/잠시 쉬어가요/);assert.match(screen(),/함께 달린 거리<b>준비 중/);
+ send(pk('odometerKm',45000));const s=JSON.parse(storage.get('bungbung-v1'));
+ assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);assert.equal(s.realBaseOdo,45000);assert.equal(s.realCarryKm,0);
+ assert.match(screen(),/함께 달린 거리<b>0 km/);
 });
 await test('HMI live: saved data has no real values',()=>{
  const s=JSON.parse(storage.get('bungbung-v1'));assert.deepEqual(s.vehicleSnapshot,JSON.parse(savedBefore).vehicleSnapshot);
@@ -208,4 +210,4 @@ await test('Modes: browser is mock mode (saved values, mock label); ?record=1 an
  }
 });
 Date.now=realNow;
-console.log(`${checks} web connector checks passed (modes, screen decision, 15/45 s expiry, ODO held, saving)`);
+console.log(`${checks} web connector checks passed (modes, screen decision, 15/45 s expiry, ODO anchor, saving)`);

@@ -182,7 +182,7 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
 | --- | --- | --- | --- |
 | 언제 | `?android=1`(Android 앱)이고, 녹화(`?record=1`)·강제 모의(`?mock=1`)가 아니고, 시연 중이 아닐 때 | `?android=1` 없는 브라우저, 또는 `?android=1&mock=1`(앱 모양으로 모의 시연) | 시연 패널(미리보기·시나리오·수동 입력), ADB 시연(`bungbung-simulation`), 녹화 모드(`?record=1`) |
 | 차 값 | **진짜 값만.** 시작할 때 모든 항목이 "진짜 · 기다리는 중(`LOADING`)". 모의 기본값으로 채우지 않음. 차량 경고 항목은 아예 없음 | 지금처럼 모의 기본값·저장된 모의 값 | 모의 (실차에서 들어오면 저장된 모의 값, 없으면 모의 기본값으로 먼저 채움) |
-| 실제 값 | 화면에 사용 (ODO는 기억만, 3.3) | 듣지 않음 | **무시** (화면에 안 씀). 마지막 실제 값만 항목별로 기억해 둠 |
+| 실제 값 | 화면·성장에 사용 (ODO는 출발점 기준, 3.3 · 주행 가능 거리는 표시만) | 듣지 않음 | **무시** (화면에 안 씀). 마지막 실제 값만 항목별로 기억해 둠 |
 | 저장 | `session.checkpoint`로 저장. 진짜 값은 빼고 저장(3.6) | 지금처럼 저장 | **저장 안 함** (`DemoSession`) |
 | 구석 표시 | "실차 연결 시험 중" (모의 값이 없을 때, 출시 전 임시) | "모의 데이터" | "모의 데이터 · 시연 중 (저장 안 함)" |
 | 돌아올 때 | — | — | "내 토토로 돌아가기" → 실차 모드면 모두 "기다리는 중"으로 다시 시작한 뒤 기억해 둔 실제 값을 다시 적용. 3.3·3.4의 유효 조건으로 다시 검사 |
@@ -205,11 +205,12 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
 - 이 45초 기준은 **연결 끊김을 따로 확실히 감지할 수 있게 될 때까지 그대로 둔다.** 그때 "연결이 살아 있으면 마지막 값 유효"로 바꿀지 다시 정한다.
 - 연결이 끊기면(`stopped`·`error`) ODO는 `null`. 성장 거리는 저장된 최대값(`maxDistanceKm`)을 유지해서 줄어들지 않는다.
 - 구현: `logic.js`의 `REAL_MAX_AGE_MS`(안전 신호 15초, ODO 45초) 한곳에 두고 `signalValid`와 `sdk-distance.js`가 함께 쓴다.
-- **ODO를 성장에 연결하는 작업은 부화 때 실제 ODO 저장과 반드시 함께 한다** (기준서 14장. 안 하면 바로 어른이 됨). 그래서 지금 웹 연결기는 진짜 ODO를 **기억만 하고 차 값에 넣지 않는다**(`vehicle-live.js`의 `HELD_ITEMS`). 실차 모드의 ODO는 "기다리는 중"으로 남고, 성장 단계·거리는 바뀌지 않는다. ODO 숫자는 확인 칸에만 보인다.
+- **진짜 ODO 성장 (2026-12-02 구현):** 연결기는 실차 모드에서 진짜 ODO를 차 값에 넣는다. 성장은 첫 만남 뒤 처음 들어온 유효한 진짜 ODO를 출발점(`realBaseOdo`)으로 잡고, 그때까지 달린 거리(`realCarryKm`)를 이어 받는다. 진짜 ODO는 모의 출발점(10,000)과 빼지 않으므로 ODO가 큰 차도 바로 어른이 되지 않는다. 앱이 켜진 동안 한 번에 1,000km 넘게 늘면 성장에 넣지 않고 확인 칸에 경고한다(기준서 6.2).
+- 연결기는 성공한 ODO를 `source:"pleos-sdk"` + `state:"live"` + `connected`·`supported`가 `true`일 때만 받는다. 5초 넘게 미래 시각인 성공 값도 받지 않는다(윤정 `2339e14` 참고).
 
 ### 3.4 화면 판단 (2026-11-25 결정, 구현: `logic.js` `derive`)
 
-| 주행 제한 `uxRestricted` | 기어 | 화면 |
+| 주행 제한 `uxRestricted` | ✅ 통합 디버그 APK에서 화면 전환에 사용 | `CarUxRestrictionsManager` 현재값·변경 콜백. 속도 0에서 P는 제한 없음, D·R은 제한 있음(D 0km/h에서도). R→N에서 직전 제한 유지 |
 | --- | --- | --- |
 | 없음 · `OK` 아님 · 15초 넘게 오래됨 | 상관없음 | **잠금** ("차량 상태를 확인하고 있어요") |
 | `true` (제한 걸림) | 상관없음 (없어도) | **주행 화면**. 기어를 모르면 "신호 대기" 표시만 뺌 |
@@ -228,7 +229,7 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `vehicle-live.js` | `__bungbungVehicleItems` → (묶음에 ODO가 없을 때만) `__bungbungVehicle` → `bungbung-vehicle` 신호 순서로 받음. `bridgePatch`로 바꿔 항목별로 기억하고, 실차 모드일 때만 `VehicleProvider`에 넣음(ODO 제외). 예전 성공 패킷은 새 것을 덮지 못하고, 실패 패킷은 항상 반영. 실차 모드에서 1초마다 다시 판단 |
+| `vehicle-live.js` | `__bungbungVehicleItems` → (묶음에 ODO가 없을 때만) `__bungbungVehicle` → `bungbung-vehicle` 신호 순서로 받음. `bridgePatch`로 바꿔 항목별로 기억하고, 실차 모드일 때만 `VehicleProvider`에 넣음(ODO 포함, 3.3). 예전 성공 패킷은 새 것을 덮지 못하고, 실패 패킷은 항상 반영. 실차 모드에서 1초마다 다시 판단 |
 | `vehicle.js` | 항목별 `origin` (N11), `bridgePatch`, 실차 시작 `startLive()` (모두 "진짜 · 기다리는 중", 차량 경고 항목 없음) |
 | `logic.js` | `REAL_MAX_AGE_MS`, `signalValid`, `derive`의 화면 판단(3.4) |
 | `state-machine.js` | 저장 직전 처리 (3.6) |
@@ -244,20 +245,21 @@ window.dispatchEvent(new CustomEvent('bungbung-vehicle', { detail: window.__bung
 
 ---
 
-## 4. 에뮬레이터 검증 기록 (팀원1 윤정 확인, 2026-11-25 갱신)
+## 4. 에뮬레이터 검증 기록 (팀원1 윤정 확인, 2026-12-02 갱신)
 
 | 항목 | 결과 | 확인 방법·메모 |
 | --- | --- | --- |
-| 누적 거리 `odometerKm` | ✅ 마이카펫 앱이 받음 | Virtual Console에서 2→3km로 바꾸면 같은 앱 프로세스의 SDK·화면에 2→3으로 반영. 실차 단위는 미확인. 콘솔이 1km 단위라 소수점 수신도 미확인 |
-| 기어 `gear` (P·D·R·N) | △ 진단 앱에서 받음 | `GEAR_SELECTION` + `CAR_POWERTRAIN`. 마이카펫 APK는 권한 미선언 → 권한 추가 후 다시 확인 |
+| 누적 거리 `odometerKm` | ✅ 마이카펫 앱이 받음 · 초기 ODO **0km 수신 확인** | Virtual Console에서 2→3km로 바꾸면 같은 앱 프로세스의 SDK·화면에 2→3으로 반영. 초기 ODO 0km도 값으로 들어옴. **300km 성장은 값 주입으로만 확인** (Virtual Console 299→300km로 재확인 예정). 실차 단위·소수점 미확인 |
+| 기어 `gear` (P·D·R·N) | ✅ 실제 SDK로 화면 전환 확인 | 통합 디버그 APK에서 **P↔D/R/N 화면 전환 확인**(정차 화면 ↔ 주행 화면). `GEAR_SELECTION` + `CAR_POWERTRAIN` |
 | 주행 제한 `uxRestricted` | △ 진단 앱에서 받음 | `CarUxRestrictionsManager` 현재값·변경 콜백. 속도 0에서 P는 제한 없음, D·R은 제한 있음(D 0km/h에서도). R→N에서 직전 제한 유지. 마이카펫 앱 미확인 |
 | 차량 경고 `safetyWarnings` | ✕ 막힘 | `pleos.car.permission.CAR_SAFETY`가 있어도 `checkTelltalesCapabilities`·`registerTelltales`·`getTelltalesInfo`가 `SecurityException`으로 거절. `ERROR_SECURITY_PERMISSION` 코드는 아님. SDK 주석상 OEM용 `PRIVATE_CAR_SAFETY` 필요 → 모의 유지 |
 | 시동 `ignition` | 미확인 | Virtual Console 가이드에 시동 변경 항목이 없음. 실제로 오는 값(LOCK/OFF/ACC/ON/START) 미확인 |
-| 주행 가능 거리 `rangeRemainingKm` | 미확인 | 콘솔에서 변경 가능(문서상, 단위 m). 앱 수신 미확인 |
+| 주행 가능 거리 `rangeRemainingKm` | ✅ **150→0km 갱신 확인** | 콘솔 원본 m → Java에서 km. 웹은 표시만(0km 표시, 15초 갱신 없으면 숨김). 배고픔·주유 회복 연결은 실차 정확도 확인 뒤(기준서 N13) |
 | 바깥 기온 `outsideTempC` | 미확인 | 콘솔 변경 가능 여부 미확인. 공조 설정 온도와는 다른 값 |
 | 와이퍼 `wiperState` | 미확인 | 콘솔에서 와이퍼 모드 변경 가능(문서상). 앱 수신 미확인 |
 | 전조등 `headlightOn` | 미확인 | 콘솔에서 전조등 모드 변경 가능(문서상). 앱 수신 미확인 |
 | 타이어 `tireWarning` | 미확인 | 콘솔에서 TPMS 경고등 변경 가능(문서상). TPMS 경고 API 권한 별도 확인 필요 |
+| 통합 디버그 APK 빌드 | ✅ 맥 오프라인 환경에서 빌드 성공 | #16(주행 제한·N10) → #17(기어·시동) → #18(주행 가능 거리) Java를 합친 디버그 APK. 이 APK로 위 기어·주행 제한·주행 가능 거리·ODO를 확인 |
 | ADB 시연 (`SIMULATE` 인텐트) | △ 이전 APK에서 작동 | 현재 main: 스크립트가 문서대로 인텐트를 만드는 것과 Java 수신 코드는 확인. 최신 APK의 `scene`·`payload` 실동작과 `BungbungSim` 로그는 재검증 전 |
 | 앱 복귀 (백그라운드 → 다시 열기) | △ 일부 확인 | 복귀 후 ODO 표시 재개는 확인. 반복 백그라운드·복귀에서 구독 중복이 없는지는 미검증(실기 테스트로 남김). 코드에는 `onStop` 해제와 이전 연결 콜백 차단이 있음 |
 
