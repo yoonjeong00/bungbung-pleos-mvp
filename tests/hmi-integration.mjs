@@ -202,6 +202,7 @@ key('Digit3');assert.match(node('#screen-body').innerHTML,/49 km/);
 key('Digit4');assert.match(node('#screen-body').innerHTML,/냠냠/);click('confirm');
 key('Digit5');assert.match(node('#screen-body').innerHTML,/성장/);click('confirm');
 key('Digit0');assert.match(node('#screen-body').innerHTML,/오늘도 함께 달렸어요/);click('confirm');
+key('Digit9');assert.match(node('#screen-body').innerHTML,/스티커 1장/);assert.match(node('#screen-body').innerHTML,/함께 달린 날 23일/);click('confirm');
 assert.match(node('#screen-body').innerHTML,/app-tabs/);
 assert.equal(node('#demo-panel').hidden,true,'recording keys leave no covering panel');
 assert.match(node('#data-source').textContent,/모의 차량 데이터/);

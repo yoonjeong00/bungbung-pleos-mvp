@@ -1,5 +1,5 @@
-import {cleanPetName} from './onboarding.js?v=20261203-r5';
-import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261203-r5';
+import {cleanPetName} from './onboarding.js?v=20261204-r6';
+import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261204-r6';
 // TEAM 2: pure state and persistence boundary. Demo thresholds, not diagnostic rules.
 export const stages=[{name:'알',km:0},{name:'아기',km:0},{name:'어린이',km:300},{name:'청소년',km:2000},{name:'어른',km:6000}];
 // Highest stage number comes from the list length (0 = 알 ... 4 = 어른). Keep only stages in `stages`.
@@ -14,7 +14,9 @@ export function stageForDistance(km){
 }
 // baseOdo: mock/demo hatch ODO (unchanged). realBaseOdo/realCarryKm: real-car growth anchor (spec 6.2, 2026-12-02).
 // realBaseOdo = first valid real ODO after the first meeting (0 km is valid); realCarryKm = distance already earned then.
-export const initial=()=>({petName:'토토',onboardingComplete:false,baseOdo:10000,realBaseOdo:null,realCarryKm:0,hat:'none',badges:[],badgeEarnedAt:{},items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
+// Reward records (rewards-2, 2026-12): metAt/metAtEstimated (first meeting), stageReachedAt {stage: ms},
+// rideDayCount (cumulative ride days, never a streak), lastRideDay 'YYYY-MM-DD' (KST), weeklyStickers, lastStickerWeek (KST Monday).
+export const initial=()=>({petName:'토토',onboardingComplete:false,metAt:null,metAtEstimated:false,stageReachedAt:{},rideDayCount:0,lastRideDay:null,weeklyStickers:0,lastStickerWeek:null,baseOdo:10000,realBaseOdo:null,realCarryKm:0,hat:'none',badges:[],badgeEarnedAt:{},items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
 const limits={odometerKm:[0,999999],tripDistanceKm:[0,2000],tripTimeMin:[0,1440],rangeRemainingKm:[0,1500],outsideTempC:[-40,60]};
 // How long a real (bridge) value stays valid without a new successful read (VEHICLE_BRIDGE_CONTRACT.md 0장).
 // Java re-reads safety signals every 5 s and ODO every 15 s.
@@ -62,7 +64,13 @@ export function derive(v,s){
  const demoRange=originOf(v,'rangeRemainingKm')==='mock'?range:null;
  return {restricted,dangerous,warningUnknown,distanceHold,parked:!restricted&&!dangerous&&v.uxRestricted===false&&signalValid(v,'gear')&&v.gear==='P',distance,distancePending,realOdoKm:realOdo?odo:null,rawStage,stage,range,demoRange,hungry:demoRange!==null&&demoRange<FUEL_THRESHOLDS.lowFuelKm,temp:readValue(v,'outsideTempC'),next:stages[stage+1]||null};
 }
-const eventTypes=['recovery','growth','summary','birth'];
+const eventTypes=['recovery','growth','summary','birth','sticker'];
+// Korean time (UTC+9, no daylight saving). Days are 'YYYY-MM-DD'; a week is named by its Monday.
+const KST_MS=9*3600000,DAY_MS=86400000;
+export const kstDay=ms=>new Date(ms+KST_MS).toISOString().slice(0,10);
+export const kstWeekStart=ms=>{const local=ms+KST_MS,dow=(new Date(local).getUTCDay()+6)%7;return new Date(local-dow*DAY_MS).toISOString().slice(0,10)};
+const dayKey=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)?x:null;
+const count=n=>Number.isInteger(n)&&n>=0?n:0;
 const badgeIds=['first','meal','grow','cold'];
 // Allowed items (load drops anything else). star/knit: 2026-12 rewards-1 (knit = cold-day reward; star has no source yet).
 const itemIds=['headphones','cap','scarf','flower','bowl','star','knit'];
@@ -85,21 +93,36 @@ export function load(){
   const earnedStage=stageForDistance(r.maxDistanceKm);
   const legacyPending=Math.max(ackStage,activeEvent==='growth'?(activeEventData?.stage||1):1,Array.isArray(r.queuedEvents)&&r.queuedEvents.includes('growth')?earnedStage:1);
   const pendingGrowthStage=Number.isInteger(r.pendingGrowthStage)?Math.max(ackStage,Math.min(MAX_STAGE,r.pendingGrowthStage)):legacyPending;
+  // Existing valid saves predate onboarding; never reset their pet.
+  const onboardingComplete=typeof r.onboardingComplete==='boolean'?r.onboardingComplete:['baseOdo','ackStage','hat','vehicleSnapshot'].some(key=>Object.hasOwn(r,key));
+  const badgeEarnedAt=Object.fromEntries(badges.filter(id=>Number.isFinite(r.badgeEarnedAt?.[id])&&r.badgeEarnedAt[id]>0).map(id=>[id,r.badgeEarnedAt[id]]));
+  const now=Date.now(),validTime=n=>Number.isFinite(n)&&n>0&&n<=now+DAY_MS;
+  // First meeting. Old pets met before this was saved: estimate from the earliest badge, else the first open after the
+  // update, and say so (metAtEstimated) instead of presenting a guessed date as fact.
+  const earliestBadge=Object.values(badgeEarnedAt).filter(validTime).sort((a,b)=>a-b)[0];
+  const metAt=validTime(r.metAt)?r.metAt:onboardingComplete?(earliestBadge??now):null;
+  const metAtEstimated=validTime(r.metAt)?r.metAtEstimated===true:onboardingComplete;
+  // Stage dates only for stages already reached; stages passed before this update stay "날짜 기록 전".
+  const reached=Math.max(ackStage,pendingGrowthStage);
+  const stageReachedAt=Object.fromEntries(Object.entries(r.stageReachedAt&&typeof r.stageReachedAt==='object'&&!Array.isArray(r.stageReachedAt)?r.stageReachedAt:{}).filter(([k,at])=>/^[1-9]$/.test(k)&&+k<=Math.min(MAX_STAGE,reached)&&validTime(at)));
+  // Queue: one entry per type, except stickers (one per week not shown yet, so the card can say "스티커 n장").
+  const queued=Array.isArray(r.queuedEvents)?r.queuedEvents.filter(x=>eventTypes.includes(x)):[];
+  const queuedEvents=[...new Set(queued.filter(x=>x!=='sticker'&&x!==activeEvent)),...queued.filter(x=>x==='sticker').slice(0,60)];
   return {...s,
    petName:cleanPetName(r.petName),
-   // Existing valid saves predate onboarding; never reset their pet.
-   onboardingComplete:typeof r.onboardingComplete==='boolean'?r.onboardingComplete:['baseOdo','ackStage','hat','vehicleSnapshot'].some(key=>Object.hasOwn(r,key)),
+   onboardingComplete,metAt,metAtEstimated,stageReachedAt,
+   rideDayCount:count(r.rideDayCount),lastRideDay:dayKey(r.lastRideDay),weeklyStickers:count(r.weeklyStickers),lastStickerWeek:dayKey(r.lastStickerWeek),
    baseOdo:validOdo(r.baseOdo)?r.baseOdo:s.baseOdo,
    // Real anchor (new 2026-12-02). Old saves have none → null/0 → anchored at the next valid real ODO.
    // The carried distance can never exceed what the save had actually earned.
    realBaseOdo:validOdo(r.realBaseOdo)?r.realBaseOdo:null,
    realCarryKm:validOdo(r.realBaseOdo)&&Number.isFinite(r.realCarryKm)&&r.realCarryKm>=0?Math.min(r.realCarryKm,Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0)):0,
    hat:hatIds.includes(r.hat)?r.hat:'none',badges,
-   badgeEarnedAt:Object.fromEntries(badges.filter(id=>Number.isFinite(r.badgeEarnedAt?.[id])&&r.badgeEarnedAt[id]>0).map(id=>[id,r.badgeEarnedAt[id]])),
+   badgeEarnedAt,
    items:[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...(badges.includes('meal')?['bowl']:[]),...(badges.includes('cold')?['knit']:[])])],
    ackStage,pendingGrowthStage,
    maxDistanceKm:Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0),
-   queuedEvents:Array.isArray(r.queuedEvents)?[...new Set(r.queuedEvents.filter(x=>eventTypes.includes(x)&&x!==activeEvent))]:[],
+   queuedEvents,
    activeEvent,activeEventData,refuelDetails,
    lowRangeKm:validRange(r.lowRangeKm)&&r.lowRangeKm<FUEL_THRESHOLDS.lowFuelKm?r.lowRangeKm:null,
    vehicleSnapshot:r.vehicleSnapshot?.isMock===true?r.vehicleSnapshot:null

@@ -22,7 +22,8 @@ function car(state=initial()){
  const conn=createLiveConnector({win:{addEventListener(){}},provider,isLive:()=>live,setTimer:()=>0,clearTimer(){}});
  const session=new DemoSession({load,save});let s=session.leave(),d=null;
  const put=(item,value,opt)=>conn.accept(pk(item,value,opt),{notify:false});
- const step=()=>{d=advance(s,d,provider.value);const event=d.parked?takeEvent(s,d):null;session.checkpoint(s);return {d,event}};
+ // records:false — these checks are about growth; ride days / weekly stickers are tested in tests/reward-records.mjs.
+ const step=()=>{d=advance(s,d,provider.value,{records:false});const event=d.parked?takeEvent(s,d):null;session.checkpoint(s);return {d,event}};
  return {provider,put,step,session,get s(){return s},set s(x){s=x},get d(){return d},set d(x){d=x},get blob(){return blob},setLive:x=>{live=x},
   parked(){put('uxRestricted',false);put('gear','P')},driving(){put('uxRestricted',true);put('gear','D')}};
 }
