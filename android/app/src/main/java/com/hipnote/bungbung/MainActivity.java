@@ -90,7 +90,8 @@ public class MainActivity extends Activity {
   });
   distanceBridge=new VehicleDistanceBridge(this,packet->{latestVehiclePacket=packet;sendVehiclePacket();});
   setContentView(web);
-  web.loadUrl("https://appassets.androidplatform.net/assets/index.html?android=1");
+  boolean showQaUi = BuildConfig.DEBUG && getIntent().getBooleanExtra("show_qa_ui", false);
+  web.loadUrl("https://appassets.androidplatform.net/assets/index.html?android=1" + (showQaUi ? "&qa=1" : ""));
  }
  @Override protected void onStart(){super.onStart();if(distanceBridge!=null)distanceBridge.start();}
  @Override protected void onStop(){if(distanceBridge!=null)distanceBridge.stop();super.onStop();}

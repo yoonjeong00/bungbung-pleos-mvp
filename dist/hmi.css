@@ -422,3 +422,26 @@ body:not(.android-app) .drive-message>span{white-space:nowrap}
   body.android-app .welcome-symbol:after{display:none}
  }
 }
+
+/* Production-style Android chrome. The outer status and climate bars belong to Pleos.
+   Mock-data labels remain visible even when debug simulation is launched by intent. */
+body.android-clean-shell .app-demo-bar,
+body.android-clean-shell .sdk-distance-panel,
+body.android-clean-shell .device .screen>.mock-label.live-source{display:none}
+body.android-clean-shell .device .screen{padding-bottom:0}
+body.android-clean-shell .device .screen:has(>.mock-label:not(.live-source)){padding-bottom:20px}
+
+/* Fill unused vertical space without stretching the room art. On shorter panes,
+   content and tabs stay in normal scroll order so navigation cannot obscure the room. */
+body.android-clean-shell .app-window--room{
+ padding-top:clamp(12px,1.3cqw,24px);padding-bottom:clamp(10px,1.2cqw,20px)
+}
+body.android-clean-shell .app-window--room .room-home-frame{
+ flex:1 0 auto;display:flex;flex-direction:column
+}
+body.android-clean-shell .app-window--room .app-tabs{
+ margin-top:auto;flex:none
+}
+body.android-clean-shell .app-window--room .home-layout{
+ margin-bottom:clamp(10px,1.3cqw,22px)
+}
