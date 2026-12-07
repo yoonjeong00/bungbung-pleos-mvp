@@ -371,3 +371,54 @@ body:not(.android-app) .drive-message>span{white-space:nowrap}
 @media(max-width:700px){
  body.android-app .app-window--room .room-stage{aspect-ratio:781 / 370}
 }
+
+/* First meeting: fit the actual Android pane rather than scaling vertical space by width.
+   Let the form scroll inside this pane if the keyboard leaves too little height. */
+@media(min-width:701px){
+ body.android-app .app-window:has(.welcome-layout){
+  container-type:size;min-height:0;padding:clamp(10px,1.1dvh,22px) clamp(16px,2cqw,52px);overflow:hidden
+ }
+ body.android-app .welcome-layout{
+  grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:minmax(min-content,1fr);
+  gap:clamp(14px,3cqh,40px);overscroll-behavior:contain
+ }
+ body.android-app .welcome-visual{gap:clamp(8px,1.2cqh,16px)}
+ body.android-app .welcome-visual h1{
+  font-size:clamp(20px,min(3.1cqw,5cqh),46px);margin:0;white-space:normal;overflow-wrap:anywhere
+ }
+ body.android-app .welcome-scene{position:relative;min-height:120px}
+ body.android-app .welcome-scene>.welcome-art-hero{
+  position:absolute;inset:0;width:100%;height:100%;min-height:0;object-fit:contain
+ }
+ body.android-app .welcome-caption{font-size:clamp(12px,2cqh,20px);padding:clamp(4px,.65cqh,9px) 16px}
+ body.android-app .welcome-content{justify-content:center;gap:clamp(7px,1.35cqh,20px);padding:6px 0}
+ body.android-app .welcome-content h2{font-size:clamp(24px,min(4.1cqw,6.5cqh),56px)}
+ body.android-app .welcome-intro{font-size:clamp(14px,min(2.1cqw,3cqh),25px);margin:0}
+ body.android-app .welcome-features{gap:clamp(5px,.9cqh,12px);margin:0}
+ body.android-app .welcome-features li{
+  min-height:0;padding:clamp(4px,.75cqh,12px) clamp(8px,1.5cqw,24px);
+  gap:clamp(8px,1.5cqh,22px);border-radius:clamp(10px,2.5cqh,28px);
+  font-size:clamp(13px,min(1.75cqw,2.6cqh),24px)
+ }
+ body.android-app .welcome-symbol{width:clamp(40px,9cqh,110px);min-width:0;height:clamp(25px,6cqh,72px);min-height:0;padding-right:clamp(4px,1cqh,14px)}
+ body.android-app .welcome-name{font-size:clamp(14px,min(1.7cqw,2.5cqh),23px);gap:clamp(8px,1.5cqh,18px)}
+ body.android-app .welcome-name input{
+  min-height:44px;font-size:clamp(16px,2.7cqh,27px);padding:7px 12px;border-radius:12px
+ }
+ body.android-app .primary.welcome-start{
+  margin:0;min-height:clamp(48px,7cqh,78px);padding:6px 10px;border-radius:26px;font-size:clamp(16px,min(2.35cqw,3.2cqh),30px)
+ }
+ body.android-app .welcome-start .icon{width:clamp(24px,3cqh,35px);height:clamp(24px,3cqh,35px)}
+ body.android-app .welcome-help{font-size:clamp(11px,2cqh,18px)}
+}
+
+@media(min-width:701px){
+ @container (max-height:365px){
+  body.android-app .welcome-content{gap:6px;padding:2px 0}
+  body.android-app .welcome-intro br{display:none}
+  body.android-app .welcome-features{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.android-app .welcome-features li{flex-direction:column;justify-content:center;text-align:center;gap:2px;padding:4px;font-size:12px}
+  body.android-app .welcome-symbol{width:36px;height:24px;padding:0}
+  body.android-app .welcome-symbol:after{display:none}
+ }
+}
