@@ -74,10 +74,14 @@ public class MainActivity extends Activity {
   web.getSettings().setDomStorageEnabled(true);
   web.getSettings().setAllowFileAccess(false);
   web.getSettings().setAllowContentAccess(false);
+  final boolean showQaUi = BuildConfig.DEBUG && getIntent().getBooleanExtra("show_qa_ui", false);
+  // Dispatch vehicle and lifecycle events only to the exact page selected for this launch.
+  final String launchUrl = "https://appassets.androidplatform.net/assets/index.html?android=1"
+    + (showQaUi ? "&qa=1" : "");
   web.setWebViewClient(new WebViewClientCompat(){
    @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){pageReady=false;}
    @Override public void onPageFinished(WebView view,String url){
-    if("https://appassets.androidplatform.net/assets/index.html?android=1".equals(url)){pageReady=true;
+    if(launchUrl.equals(url)){pageReady=true;
      publishMotionForeground();
      if(BuildConfig.DEBUG){
       web.evaluateJavascript("document.body.classList.toggle('render-compat',"+softwareRendering+");var badge=document.getElementById('render-build')||document.createElement('span');badge.id='render-build';badge.textContent='UI r5 · "+BuildConfig.BUILD_REVISION+" · SDK · "+(softwareRendering?"호환 렌더링":"기본 렌더링")+"';document.querySelector('.app-demo-bar').appendChild(badge);",null);
@@ -90,8 +94,7 @@ public class MainActivity extends Activity {
   });
   distanceBridge=new VehicleDistanceBridge(this,packet->{latestVehiclePacket=packet;sendVehiclePacket();});
   setContentView(web);
-  boolean showQaUi = BuildConfig.DEBUG && getIntent().getBooleanExtra("show_qa_ui", false);
-  web.loadUrl("https://appassets.androidplatform.net/assets/index.html?android=1" + (showQaUi ? "&qa=1" : ""));
+  web.loadUrl(launchUrl);
  }
  @Override protected void onStart(){super.onStart();if(distanceBridge!=null)distanceBridge.start();}
  @Override protected void onStop(){if(distanceBridge!=null)distanceBridge.stop();super.onStop();}
