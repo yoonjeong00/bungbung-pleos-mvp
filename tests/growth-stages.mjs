@@ -77,7 +77,8 @@ for(const [km,expected] of [[0,1],[299,1],[300,2],[1999,2],[2000,3],[5999,3],[60
 // 3. Each boundary schedules the growth scene exactly once, and only shows it when parked.
 {
  const s=initial();let d=null;
- const drive=km=>{d=advance(s,d,car(km));};
+ // records:false — this checks growth scenes only; new-badge cards are tested in tests/badges.mjs.
+ const drive=km=>{d=advance(s,d,car(km),{records:false});};
  for(const [below,at,stage] of [[299,300,2],[1999,2000,3],[5999,6000,4]]){
   drive(below);
   assert.equal(growthCount(s),0,`${below}km schedules nothing`);
@@ -86,7 +87,7 @@ for(const [km,expected] of [[0,1],[299,1],[300,2],[1999,2],[2000,3],[5999,3],[60
   drive(at+1);drive(at+50);
   assert.equal(growthCount(s),1,`driving on past ${at}km does not schedule another`);
   assert.equal(takeEvent(s,d),null,'growth is not shown while driving');
-  d=advance(s,d,car(at+50,'P'));
+  d=advance(s,d,car(at+50,'P'),{records:false});
   assert.equal(takeEvent(s,d),'growth','growth is shown once parked');
   assert.equal(s.activeEventData.stage,stage);
   completeEvent(s,d);

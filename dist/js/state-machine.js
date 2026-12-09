@@ -1,5 +1,5 @@
-import {derive,readValue,validOdo,ODO_JUMP_LIMIT_KM,kstDay,kstWeekStart} from './logic.js?v=20261204-r6';
-import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261204-r6';
+import {derive,readValue,signalValid,validOdo,ODO_JUMP_LIMIT_KM,kstDay,kstWeekStart,dayNumber,DAY_BADGES,DISTANCE_BADGES,ANNOUNCED_BADGES,BADGE_ITEMS} from './logic.js?v=20261209-r7';
+import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261209-r7';
 // Spec 13.1 (2026-11-25): real vehicle values are never saved. The saved snapshot is the previous snapshot
 // with only the mock items overwritten; `origin` itself is never saved, so the format stays the same.
 function snapshotForSave(previous,vehicle){
@@ -20,9 +20,15 @@ function snapshotForSave(previous,vehicle){
  next.isMock=true;
  return next;
 }
-const eventTypes=['recovery','growth','summary','birth','sticker'];
-export function addBadge(s,id,at=Date.now()){
- if(!s.badges.includes(id)){s.badges.push(id);(s.badgeEarnedAt??={})[id]=at}
+const eventTypes=['recovery','growth','summary','birth','sticker','badge'];
+// A badge is given once, with its item (BADGE_ITEMS). announce: also wait for the parked "새 배지" card
+// (one card for every badge waiting, spec 7.5). Callers pass announce only outside demo sessions.
+export function addBadge(s,id,at=Date.now(),{announce=false}={}){
+ if(s.badges.includes(id))return false;
+ s.badges.push(id);(s.badgeEarnedAt??={})[id]=at;
+ const item=BADGE_ITEMS[id];if(item){s.items??=[];if(!s.items.includes(item))s.items.push(item)}
+ if(announce&&ANNOUNCED_BADGES.includes(id)){s.newBadges??=[];if(!s.newBadges.includes(id))s.newBadges.push(id);enqueue(s,'badge')}
+ return true;
 }
 // One entry per event type, except stickers: one per week not shown yet ("스티커 n장"), capped like load().
 export function enqueue(s,type){
@@ -78,6 +84,12 @@ export function advance(s,previous,vehicle,{detect=true,now=Date.now(),records=t
  const earnedBefore=Math.max(0,s.maxDistanceKm||0);
  if(!d.distanceHold&&d.distance!==null)s.maxDistanceKm=Math.max(s.maxDistanceKm||0,d.distance);
  if(detect&&records&&s.onboardingComplete===true&&s.maxDistanceKm>earnedBefore)recordRideDay(s,now);
+ if(detect&&records&&s.onboardingComplete===true){
+  // Distance milestones (spec 7.2): checked only when the shared distance grew (real car: real ODO past the anchor).
+  if(s.maxDistanceKm>earnedBefore)for(const [km,id] of DISTANCE_BADGES)if(s.maxDistanceKm>=km)addBadge(s,id,now,{announce:true});
+  // Days together since the first meeting (estimated for older pets). No driving needed (principle 2).
+  if(Number.isFinite(s.metAt)){const day=dayNumber(s.metAt,now);for(const [n,id] of DAY_BADGES)if(day>=n)addBadge(s,id,now,{announce:true})}
+ }
  if(detect&&!d.distanceHold){
   // Keep the low-range observation until a meaningful total increase occurs.
   // This is a mock heuristic, not a claim that range alone proves a real refuel.
@@ -98,9 +110,15 @@ export function advance(s,previous,vehicle,{detect=true,now=Date.now(),records=t
   const trip=readValue(vehicle,'tripDistanceKm');
   const hasMoved=(d.distance!==null&&d.distance>0)||(trip!==null&&trip>0);
   if(!d.parked&&hasMoved){
-   addBadge(s,'first',now);
+   addBadge(s,'first',now,{announce:records});
+   // Weather badges (rewards-3): only while moving, like the cold day, and never in demo sessions.
+   if(records){
+    if(d.temp!==null&&d.temp>=TEMP_THRESHOLDS.hotMinC)addBadge(s,'hot',now,{announce:true});
+    if(signalValid(vehicle,'wiperState')&&['INT','LOW','HIGH'].includes(vehicle.wiperState))addBadge(s,'rain',now,{announce:true});
+    if(signalValid(vehicle,'headlightOn')&&vehicle.headlightOn===true)addBadge(s,'night',now,{announce:true});
+   }
    if(d.temp!==null&&d.temp<=TEMP_THRESHOLDS.coldMaxC){
-    addBadge(s,'cold',now);
+    addBadge(s,'cold',now,{announce:records});
     // Cold-day reward is the knit hat (2026-12). Older pets with the badge get it in load().
     s.items??=[];if(!s.items.includes('knit'))s.items.push('knit');
    }
@@ -130,6 +148,8 @@ export function completeEvent(s,d,{now=Date.now()}={}){
  }
  // One sticker card shows every waiting week at once ("스티커 n장").
  if(s.activeEvent==='sticker')s.queuedEvents=s.queuedEvents.filter(x=>x!=='sticker');
+ // One badge card shows every badge waiting.
+ if(s.activeEvent==='badge')s.newBadges=[];
  s.activeEvent=null;s.activeEventData=null;
  const pendingBefore=Math.max(s.ackStage,s.pendingGrowthStage||1);
  s.pendingGrowthStage=Math.max(s.ackStage,s.pendingGrowthStage||1,d.stage);

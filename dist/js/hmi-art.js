@@ -35,13 +35,15 @@ export const crops=Object.freeze({
  'badge-first':['badges',371,217,176,176],
  'badge-meal':['badges',618,218,179,176],
  'badge-grow':['badges',865,217,174,176],
- 'badge-cold':['badges',372,471,171,168],
- 'badge-time':['badges',618,471,176,169],
+ // 2026-12 rewards-3: right edge trimmed so the reference's padlock corner is not in the picture.
+ 'badge-cold':['badges',372,471,164,168],
+ 'badge-time':['badges',618,471,166,169],
  'badge-mileage':['badges',864,472,174,169],
  logo:['wardrobe',345,60,66,62],
  map:['driving',536,233,533,410],
 });
 const escapeAttr=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+import {TEMP_THRESHOLDS} from './vehicle.js?v=20261209-r7';
 // Characters and accessories use transparent cutouts (hmi-assets/cutouts/); room scenes keep their backgrounds.
 export const cutoutNames=Object.freeze(['rain','stage1','stage2','stage3','stage4','logo','headphones','cap','scarf','flower','star','knit','bowl']);
 const sceneNames=new Set(['wardrobe','recovery','summary']);
@@ -50,4 +52,18 @@ export function art(name,className='',label=''){
  const [,x,y,width,height]=crop;
  const cutout=cutoutNames.includes(name),kind=cutout?'art-cutout':sceneNames.has(name)?'art-scene':'art-reference';
  return `<img class="hmi-art ${kind} ${escapeAttr(className)}" data-art="${escapeAttr(name)}" src="hmi-assets/${cutout?'cutouts':'extracted'}/${name}.webp" width="${width}" height="${height}" alt="${escapeAttr(label)}" decoding="async">`;
+}
+// Badge artwork (rewards-3): the extracted picture when crops has one; otherwise one transparent frame
+// (cutouts/badge-frame.webp, a simple placeholder that design can replace) with the milestone as live text.
+export const BADGE_FRAME='hmi-assets/cutouts/badge-frame.webp';
+export function badgeFace(id){
+ let m;
+ if((m=/^days(\d+)$/.exec(id)))return [m[1],'일'];
+ if((m=/^km(\d+)$/.exec(id)))return [Number(m[1]).toLocaleString('ko-KR'),'km'];
+ return ({hot:[`${TEMP_THRESHOLDS.hotMinC}°`,'이상'],rain:['비',''],night:['밤','']})[id]||null;
+}
+export function badgeArt(id,className='',label=''){
+ if(crops['badge-'+id])return art('badge-'+id,className,label);
+ const face=badgeFace(id);if(!face)throw new RangeError(`Unknown badge artwork: ${id}`);
+ return `<span class="badge-art ${escapeAttr(className)}" data-art="badge-${escapeAttr(id)}"${label?` role="img" aria-label="${escapeAttr(label)}"`:' aria-hidden="true"'}><img src="${BADGE_FRAME}" width="176" height="176" alt="" decoding="async"><b>${escapeAttr(face[0])}</b>${face[1]?`<small>${escapeAttr(face[1])}</small>`:''}</span>`;
 }

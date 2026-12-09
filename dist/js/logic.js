@@ -1,5 +1,5 @@
-import {cleanPetName} from './onboarding.js?v=20261204-r6';
-import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261204-r6';
+import {cleanPetName} from './onboarding.js?v=20261209-r7';
+import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261209-r7';
 // TEAM 2: pure state and persistence boundary. Demo thresholds, not diagnostic rules.
 export const stages=[{name:'알',km:0},{name:'아기',km:0},{name:'어린이',km:300},{name:'청소년',km:2000},{name:'어른',km:6000}];
 // Highest stage number comes from the list length (0 = 알 ... 4 = 어른). Keep only stages in `stages`.
@@ -16,7 +16,7 @@ export function stageForDistance(km){
 // realBaseOdo = first valid real ODO after the first meeting (0 km is valid); realCarryKm = distance already earned then.
 // Reward records (rewards-2, 2026-12): metAt/metAtEstimated (first meeting), stageReachedAt {stage: ms},
 // rideDayCount (cumulative ride days, never a streak), lastRideDay 'YYYY-MM-DD' (KST), weeklyStickers, lastStickerWeek (KST Monday).
-export const initial=()=>({petName:'토토',onboardingComplete:false,metAt:null,metAtEstimated:false,stageReachedAt:{},rideDayCount:0,lastRideDay:null,weeklyStickers:0,lastStickerWeek:null,baseOdo:10000,realBaseOdo:null,realCarryKm:0,hat:'none',badges:[],badgeEarnedAt:{},items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
+export const initial=()=>({petName:'토토',onboardingComplete:false,metAt:null,metAtEstimated:false,stageReachedAt:{},rideDayCount:0,lastRideDay:null,weeklyStickers:0,lastStickerWeek:null,baseOdo:10000,realBaseOdo:null,realCarryKm:0,hat:'none',badges:[],badgeEarnedAt:{},newBadges:[],items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
 const limits={odometerKm:[0,999999],tripDistanceKm:[0,2000],tripTimeMin:[0,1440],rangeRemainingKm:[0,1500],outsideTempC:[-40,60]};
 // How long a real (bridge) value stays valid without a new successful read (VEHICLE_BRIDGE_CONTRACT.md 0장).
 // Java re-reads safety signals every 5 s and ODO every 15 s.
@@ -64,15 +64,24 @@ export function derive(v,s){
  const demoRange=originOf(v,'rangeRemainingKm')==='mock'?range:null;
  return {restricted,dangerous,warningUnknown,distanceHold,parked:!restricted&&!dangerous&&v.uxRestricted===false&&signalValid(v,'gear')&&v.gear==='P',distance,distancePending,realOdoKm:realOdo?odo:null,rawStage,stage,range,demoRange,hungry:demoRange!==null&&demoRange<FUEL_THRESHOLDS.lowFuelKm,temp:readValue(v,'outsideTempC'),next:stages[stage+1]||null};
 }
-const eventTypes=['recovery','growth','summary','birth','sticker'];
+const eventTypes=['recovery','growth','summary','birth','sticker','badge'];
 // Korean time (UTC+9, no daylight saving). Days are 'YYYY-MM-DD'; a week is named by its Monday.
 const KST_MS=9*3600000,DAY_MS=86400000;
 export const kstDay=ms=>new Date(ms+KST_MS).toISOString().slice(0,10);
 export const kstWeekStart=ms=>{const local=ms+KST_MS,dow=(new Date(local).getUTCDay()+6)%7;return new Date(local-dow*DAY_MS).toISOString().slice(0,10)};
 const dayKey=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)?x:null;
 const count=n=>Number.isInteger(n)&&n>=0?n:0;
-const badgeIds=['first','meal','grow','cold'];
-// Allowed items (load drops anything else). star/knit: 2026-12 rewards-1 (knit = cold-day reward; star has no source yet).
+// Days together counted on Korean dates, the first-meeting day being day 1 (decided 2026-12, rewards-3).
+export const dayNumber=(from,now)=>Math.floor((Date.parse(kstDay(now))-Date.parse(kstDay(from)))/DAY_MS)+1;
+// Badge milestones (spec 7.5, rewards-3). 'time' (was "함께한 시간") is day 30; 'mileage' ("1만 km의 추억") is 10,000 km.
+export const DAY_BADGES=Object.freeze([[30,'time'],[100,'days100'],[365,'days365']]);
+export const DISTANCE_BADGES=Object.freeze([[1000,'km1000'],[3000,'km3000'],[4000,'km4000'],[5000,'km5000'],[10000,'mileage']]);
+// Shown on the parked "새 배지" card. meal and grow are not: the recovery and growth scenes already show them.
+export const ANNOUNCED_BADGES=Object.freeze(['first','cold',...DAY_BADGES.map(x=>x[1]),...DISTANCE_BADGES.map(x=>x[1]),'hot','rain','night']);
+// Item given with a badge. load() also fills it in for pets that have the badge but not the item.
+export const BADGE_ITEMS=Object.freeze({meal:'bowl',cold:'knit',time:'flower',night:'star'});
+const badgeIds=['first','meal','grow',...DAY_BADGES.map(x=>x[1]),...DISTANCE_BADGES.map(x=>x[1]),'cold','hot','rain','night'];
+// Allowed items (load drops anything else). knit = cold day, flower = day 30, star = night drive (2026-12).
 const itemIds=['headphones','cap','scarf','flower','bowl','star','knit'];
 // Wearable items saved as `hat` (headphones is stored as 'none').
 const hatIds=['none','cap','flower','scarf','star','knit'];
@@ -81,7 +90,9 @@ export function load(){
  try {
   const r=JSON.parse(localStorage.getItem('bungbung-v1')||'{}'),s=initial();
   const badges=Array.isArray(r.badges)?[...new Set(r.badges.filter(x=>badgeIds.includes(x)))]:s.badges;
-  const activeEvent=eventTypes.includes(r.activeEvent)?r.activeEvent:null;
+  // Badges not shown yet (new 2026-12, rewards-3): owned, announced kinds only, once each. The 'badge' card follows them.
+  const newBadges=Array.isArray(r.newBadges)?[...new Set(r.newBadges.filter(x=>badges.includes(x)&&ANNOUNCED_BADGES.includes(x)))]:[];
+  const activeEvent=eventTypes.includes(r.activeEvent)&&!(r.activeEvent==='badge'&&!newBadges.length)?r.activeEvent:null;
   const refuelDetails=validRange(r.refuelDetails?.beforeKm)&&validRange(r.refuelDetails?.afterKm)?{beforeKm:r.refuelDetails.beforeKm,afterKm:r.refuelDetails.afterKm}:null;
   const savedEventData=r.activeEventData;
   const activeEventData=activeEvent?{
@@ -107,7 +118,8 @@ export function load(){
   const stageReachedAt=Object.fromEntries(Object.entries(r.stageReachedAt&&typeof r.stageReachedAt==='object'&&!Array.isArray(r.stageReachedAt)?r.stageReachedAt:{}).filter(([k,at])=>/^[1-9]$/.test(k)&&+k<=Math.min(MAX_STAGE,reached)&&validTime(at)));
   // Queue: one entry per type, except stickers (one per week not shown yet, so the card can say "스티커 n장").
   const queued=Array.isArray(r.queuedEvents)?r.queuedEvents.filter(x=>eventTypes.includes(x)):[];
-  const queuedEvents=[...new Set(queued.filter(x=>x!=='sticker'&&x!==activeEvent)),...queued.filter(x=>x==='sticker').slice(0,60)];
+  const queuedEvents=[...new Set(queued.filter(x=>x!=='sticker'&&x!==activeEvent&&(x!=='badge'||newBadges.length))),...queued.filter(x=>x==='sticker').slice(0,60)];
+  if(newBadges.length&&activeEvent!=='badge'&&!queuedEvents.includes('badge'))queuedEvents.push('badge');
   return {...s,
    petName:cleanPetName(r.petName),
    onboardingComplete,metAt,metAtEstimated,stageReachedAt,
@@ -118,8 +130,8 @@ export function load(){
    realBaseOdo:validOdo(r.realBaseOdo)?r.realBaseOdo:null,
    realCarryKm:validOdo(r.realBaseOdo)&&Number.isFinite(r.realCarryKm)&&r.realCarryKm>=0?Math.min(r.realCarryKm,Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0)):0,
    hat:hatIds.includes(r.hat)?r.hat:'none',badges,
-   badgeEarnedAt,
-   items:[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...(badges.includes('meal')?['bowl']:[]),...(badges.includes('cold')?['knit']:[])])],
+   badgeEarnedAt,newBadges,
+   items:[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...badges.map(id=>BADGE_ITEMS[id]).filter(Boolean)])],
    ackStage,pendingGrowthStage,
    maxDistanceKm:Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0),
    queuedEvents,

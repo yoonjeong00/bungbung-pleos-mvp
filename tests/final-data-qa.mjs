@@ -8,7 +8,8 @@ let s=initial(),p=new VehicleProvider({...baseline(),odometerKm:10000}),d=derive
 const results=[];
 for(let i=0;i<scenes.length;i++){
  if(d.parked&&s.activeEvent)completeEvent(s,d);
- p.set(scenes[i][3]);d=advance(s,d,p.value,{now:1000+i});
+ // The app runs this tour as a demo session (records:false): no ride days, stickers or new-badge cards (tests/badges.mjs).
+ p.set(scenes[i][3]);d=advance(s,d,p.value,{now:1000+i,records:false});
  if(scenes[i][4])enqueue(s,scenes[i][4]);
  results.push({id:scenes[i][0],parked:d.parked,restricted:d.restricted,hungry:d.hungry,range:d.range,temp:d.temp,event:takeEvent(s,d),ack:s.ackStage});
 }
@@ -29,7 +30,8 @@ assert.deepEqual(s.badges,['first','meal','grow','cold']);
 // Repeated provider notifications cannot repeatedly grant a queued growth.
 s=initial();p=new VehicleProvider({...baseline(),gear:'D',odometerKm:10300});d=derive(p.value,s);
 for(let i=0;i<50;i++)d=advance(s,d,p.value);
-assert.deepEqual(s.queuedEvents,['growth']);assert.equal(s.ackStage,1);assert.equal(takeEvent(s,d),null);
+// The first-drive badge card (rewards-3) waits once too, however many notifications arrive.
+assert.deepEqual(s.queuedEvents,['growth','badge']);assert.equal(s.ackStage,1);assert.equal(takeEvent(s,d),null);
 p.set({gear:'P'});d=advance(s,d,p.value);assert.equal(takeEvent(s,d),'growth');completeEvent(s,d);
 for(let i=0;i<50;i++)d=advance(s,d,p.value);
 assert.deepEqual(s.queuedEvents,[]);assert.equal(s.badges.filter(x=>x==='grow').length,1);assert.equal(s.ackStage,2);

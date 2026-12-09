@@ -50,10 +50,11 @@ await test('Growth page badge strip: badges not earned look locked',()=>{
 });
 await test('Badge book: total comes from the badge list, earned date shown when saved',()=>{
  press({badge:'first'});let html=screen();
- assert.match(html,/획득한 배지 <b>2 \/ 6<\/b>/);
+ assert.match(html,/획득한 배지 <b>2 \/ 15<\/b>/);
  assert.match(html,new RegExp('획득 완료 · '+new Date(earnedAt).toLocaleDateString('ko-KR').replace(/\./g,'\\.')));
  press({badge:'meal'});html=screen();assert.match(html,/획득 완료<\/span>/,'no date saved → no date shown');
- press({badge:'mileage'});assert.match(screen(),/준비 중/);
+ // rewards-3: "1만 km의 추억" is the 10,000 km badge now; no badge is "준비 중".
+ press({badge:'mileage'});assert.match(screen(),/함께 10,000km를 달렸어요/);assert.doesNotMatch(screen(),/준비 중/);
 });
 await test('Closet: star stays locked until earned (no source yet)',()=>{
  press({page:'closet'});assert.match(screen(),/data-item="star"[^>]*>[\s\S]*?별 브로치<\/span><span class="item-state"><svg/);

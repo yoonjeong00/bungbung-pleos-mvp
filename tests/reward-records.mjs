@@ -87,7 +87,8 @@ await test('9. Weekly sticker: one per week, next week +1, quiet weeks change no
 
 // ---- 10: parked only ----
 await test('10. Stickers wait while driving and show on P; several weeks → one card "n장", cleared together',()=>{
- const s=met();clock=at(2026,12,7,8);let d=drive(s,0);d=drive(s,10,{d});
+ // First drive already earned, so its new-badge card (rewards-3, tests/badges.mjs) does not come first.
+ const s=met({badges:['first']});clock=at(2026,12,7,8);let d=drive(s,0);d=drive(s,10,{d});
  assert.equal(takeEvent(s,d),null,'driving: no card');assert.deepEqual(s.queuedEvents,['sticker']);
  clock=at(2026,12,14,8);d=drive(s,20,{d});assert.equal(stickerCount(s),2,'two weeks waiting');
  d=advance(s,d,car({gear:'P',odometerKm:10020}));assert.equal(takeEvent(s,d),'sticker');assert.equal(stickerCount(s),2);
