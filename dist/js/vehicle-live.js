@@ -5,7 +5,7 @@
 //   never against the mock hatch ODO, so connecting a high-mileage car cannot jump Toto to adult (spec 6.2).
 // - An ODO reading counts only from Pleos SDK in a live, connected, supported state (Java contract 1.3).
 // - A 1 s timer re-checks freshness so stale safety signals expire even when no packet arrives.
-import {bridgePatch} from './vehicle.js?v=20261203-parked-ui';
+import {bridgePatch} from './vehicle.js?v=20261209-rewards-motion';
 export const TICK_MS=1000;
 export function createLiveConnector({win,provider,isLive,onTick=()=>{},setTimer=(fn,ms)=>win.setInterval(fn,ms),clearTimer=id=>win.clearInterval(id)}){
  const last=new Map();let timer=null;

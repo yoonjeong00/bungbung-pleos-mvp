@@ -5,7 +5,7 @@ if(params.has('android')||params.has('embedded'))document.body.classList.add('em
 if(params.has('android'))document.body.classList.add('android-app');
 if(params.get('record')==='1')document.body.classList.add('recording-mode');
 if(params.get('android')==='1'&&!params.has('mock')&&params.get('record')!=='1'&&params.get('qa')!=='1')document.body.classList.add('android-clean-shell');
-import('./hmi-app.js?v=20261207-room-shell').catch(error=>{
+import('./hmi-app.js?v=20261209-rewards-motion').catch(error=>{
  console.error('Bungbung initialization failed',error);
  const host=document.querySelector('#screen-body');
  if(!host)return;

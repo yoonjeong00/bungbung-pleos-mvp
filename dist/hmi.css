@@ -445,3 +445,6 @@ body.android-clean-shell .app-window--room .app-tabs{
 body.android-clean-shell .app-window--room .home-layout{
  margin-bottom:clamp(10px,1.3cqw,22px)
 }
+/* rewards-2: stage reach dates on the growth record, weekly sticker count. */
+.growth-card .stage-date{display:block;margin-top:.2cqw;font-size:max(12px,1.05cqw);color:#6b7180}
+.event-content .sticker-count{font-size:2.2cqw;font-weight:800;color:#2d4cff;margin:.3cqw 0 .6cqw}

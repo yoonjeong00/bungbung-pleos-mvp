@@ -12,7 +12,7 @@ class Element {
 }
 const nodes=new Map();
 const node=key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key);};
-const previews=['home','growth','badges','closet','recovery','summary','rain','hungry','tire','yellow','red','refuel','cold','hot','night'].map(view=>Object.assign(new Element(),{dataset:{preview:view}}));
+const previews=['home','growth','badges','closet','recovery','summary','sticker','rain','hungry','tire','yellow','red','refuel','cold','hot','night'].map(view=>Object.assign(new Element(),{dataset:{preview:view}}));
 const documentListeners={};const windowListeners={};
 globalThis.document={hidden:false,body:node('body'),querySelector:node,querySelectorAll(selector){if(selector==='[data-preview]')return previews;if(selector==='.room-stage .bubble')return [...node('.room-stage').children];return [];},createElement:()=>new Element(),addEventListener:(type,fn)=>documentListeners[type]=fn};
 globalThis.window={addEventListener:(type,fn)=>windowListeners[type]=fn};
@@ -50,6 +50,12 @@ for(const card of growthCards().slice(1)){
 }
 pageClick('home');
 const before=storage.get('bungbung-v1');
+previews.find(x=>x.dataset.preview==='sticker').onclick();
+assert.match(markup(),/이번 주도 같이 출발/);
+assert.match(markup(),/지금까지 모은 스티커 5장/);
+assert.equal(storage.get('bungbung-v1'),before,'sticker preview is not a recorded ride');
+node('#demo-return').onclick();
+
 previews.find(x=>x.dataset.preview==='recovery').onclick();
 assert.match(node('#screen-body').innerHTML,/냠냠/);
 assert.equal(storage.get('bungbung-v1'),before,'preview must not write fixture rewards');
@@ -230,6 +236,7 @@ key('Digit3');assert.match(node('#screen-body').innerHTML,/49 km/);
 key('Digit4');assert.match(node('#screen-body').innerHTML,/냠냠/);click('confirm');
 key('Digit5');assert.match(node('#screen-body').innerHTML,/성장/);click('confirm');
 key('Digit0');assert.match(node('#screen-body').innerHTML,/오늘도 함께 달렸어요/);click('confirm');
+key('Digit9');assert.match(node('#screen-body').innerHTML,/스티커 1장/);assert.match(node('#screen-body').innerHTML,/함께 달린 날 23일/);click('confirm');
 assert.match(node('#screen-body').innerHTML,/app-tabs/);
 assert.equal(node('#demo-panel').hidden,true,'recording keys leave no covering panel');
 assert.match(node('#data-source').textContent,/모의 차량 데이터/);

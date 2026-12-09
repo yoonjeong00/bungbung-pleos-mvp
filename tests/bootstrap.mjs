@@ -3,16 +3,16 @@ import {readFileSync,existsSync} from 'node:fs';
 import vm from 'node:vm';
 const root=new URL('../dist/',import.meta.url);
 const html=readFileSync(new URL('index.html',root),'utf8');
-const version='20261203-parked-ui';
-assert.ok(html.includes(`bootstrap.js?v=20261207-room-shell`));
-assert.ok(html.includes('hmi.css?v=20261207-room-shell'));
+const version='20261209-rewards-motion';
+assert.ok(html.includes(`bootstrap.js?v=20261209-rewards-motion`));
+assert.ok(html.includes('hmi.css?v=20261209-rewards-motion'));
 const visited=new Set();
 function graph(file){
  if(visited.has(file))return;visited.add(file);
  const source=readFileSync(new URL('js/'+file,root),'utf8');
  for(const match of source.matchAll(/(?:from\s+|import\()['"]\.\/([^'"]+)['"]/g)){
   const [name,query]=match[1].split('?');
-  assert.equal(query,`v=${name==='hmi-app.js'?'20261207-room-shell':version}`,`${file} must request the same release of ${name}`);
+  assert.equal(query,`v=${version}`,`${file} must request the same release of ${name}`);
   assert.ok(existsSync(new URL('js/'+name,root)),name);graph(name);
  }
 }
@@ -25,13 +25,13 @@ const host=element();host.replaceChildren=()=>{replaced=true;host.children=[]};
 const context={URLSearchParams,location:{search:'?android=1',reload(){reloaded=true}},console:{error(){}},
  document:{body:{classList:{add:x=>classes.add(x)}},querySelector:()=>host,createElement:element},
  loadApp(){assert.ok(classes.has('embedded')&&classes.has('android-app'));return Promise.reject(new Error('missing export <example>'))}};
-vm.runInNewContext(source.replace("import('./hmi-app.js?v=20261207-room-shell')",'loadApp()'),context);
+vm.runInNewContext(source.replace("import('./hmi-app.js?v=20261209-rewards-motion')",'loadApp()'),context);
 await new Promise(resolve=>setImmediate(resolve));
 
 for(const [search,clean] of [['?android=1',true],['?android=1&qa=1',false],
  ['?android=1&mock=1',false],['?android=1&record=1',false],['?embedded=1',false],['',false]]){
  const mode=new Set();
- vm.runInNewContext(source.replace("import('./hmi-app.js?v=20261207-room-shell')",'Promise.resolve()'),{
+ vm.runInNewContext(source.replace("import('./hmi-app.js?v=20261209-rewards-motion')",'Promise.resolve()'),{
   URLSearchParams,location:{search},document:{body:{classList:{add:x=>mode.add(x)}}}
  });
  assert.equal(mode.has('android-clean-shell'),clean,search);

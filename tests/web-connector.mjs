@@ -209,5 +209,26 @@ await test('Modes: browser is mock mode (saved values, mock label); ?record=1 an
   assert.equal(windowListeners['bungbung-vehicle'],undefined,`${key}: does not listen for real packets`);
  }
 });
+await test('HMI live: same-drive sticker uses baby art until one child growth confirmation',async()=>{
+ clock=Date.UTC(2026,11,6,15,5);
+ storage.set('bungbung-v1',JSON.stringify({...saved,ackStage:1,pendingGrowthStage:1,
+  realBaseOdo:45000,realCarryKm:0,maxDistanceKm:299,metAt:clock-86400000,
+  queuedEvents:[],activeEvent:null}));
+ globalThis.location={search:'?android=1'};
+ globalThis.setInterval=()=>0;
+ await import('../dist/js/hmi-app.js?same-ride');
+ globalThis.setInterval=realSetInterval;
+ send(pk('uxRestricted',true));send(pk('gear','D'));
+ send(pk('odometerKm',45299));send(pk('odometerKm',45300));
+ assert.doesNotMatch(screen(),/이번 주도 같이 출발|어린이 토토로 성장/);
+ send(pk('gear','P'));send(pk('uxRestricted',false));
+ const click=()=>node('#screen-body').listeners.click({target:{closest:()=>({dataset:{action:'confirm'}})}});
+ assert.match(screen(),/이번 주도 같이 출발/);
+ assert.match(screen(),/data-art="stage1"/);
+ assert.doesNotMatch(screen(),/data-art="stage2"/);
+ click();assert.match(screen(),/어린이 토토로 성장/);
+ click();assert.match(screen(),/Lv.2 어린이/);
+ assert.equal(JSON.parse(storage.get('bungbung-v1')).weeklyStickers,1);
+});
 Date.now=realNow;
 console.log(`${checks} web connector checks passed (modes, screen decision, 15/45 s expiry, ODO anchor, saving)`);
