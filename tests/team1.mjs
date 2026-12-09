@@ -16,7 +16,7 @@ player.play();assert.deepEqual(indices,[0]);player.pause();pending[0]();assert.d
 // End-to-end chronological S1–S5: rewards arise from TEAM 2 logic, not fixture rewards.
 let s=initial(),last=derive(baseline(),s),events=[];
 const vehicle=new VehicleProvider();
-for(let i=0;i<5;i++){vehicle.set({...baseline(),...scenes[i][3]});const d=advance(s,last,vehicle.value,{detect:i!==0});const event=takeEvent(s,d);if(event){events.push(event);completeEvent(s,d)}last=d;}
+for(let i=0;i<5;i++){vehicle.set({...baseline(),...scenes[i][3]});const d=advance(s,last,vehicle.value,{detect:i!==0,records:false});const event=takeEvent(s,d);if(event){events.push(event);completeEvent(s,d)}last=d;}
 assert.deepEqual(events,['recovery','growth']);assert.equal(s.ackStage,2);assert.ok(s.badges.includes('meal'));assert.ok(s.badges.includes('grow'));
 // Motion cannot run under any restricted / invalid / non-P fixture.
 for(const patch of [{gear:'D'},{gear:'N'},{gear:'R'},{uxRestricted:null},{uxRestricted:true},{gear:null},{dataStatus:{gear:'ERROR'}}]){const d=derive({...baseline(),...patch},initial());motion.setParked(d.parked);assert.equal(motion.start('joy'),false);}

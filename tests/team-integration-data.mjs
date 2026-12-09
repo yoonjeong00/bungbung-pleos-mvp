@@ -41,8 +41,9 @@ completeEvent(s,d);assert.equal(s.ackStage,2);assert.deepEqual(s.queuedEvents,[]
 
 // Higher growth while an older growth card is open remains pending exactly once.
 s=initial();d=advance(s,null,car({odometerKm:10300}));takeEvent(s,d);
-d=advance(s,d,car({gear:'D',odometerKm:12000}));assert.equal(s.pendingGrowthStage,3);
-for(let i=0;i<20;i++)d=advance(s,d,car({gear:'D',odometerKm:12000}));
+// records:false — growth cards only; new-badge cards are tested in tests/badges.mjs.
+d=advance(s,d,car({gear:'D',odometerKm:12000}),{records:false});assert.equal(s.pendingGrowthStage,3);
+for(let i=0;i<20;i++)d=advance(s,d,car({gear:'D',odometerKm:12000}),{records:false});
 assert.deepEqual(s.queuedEvents,[]);assert.equal(s.activeEventData.stage,2);
 d=advance(s,d,car({odometerKm:12000}));assert.equal(completeEvent(s,d),'growth');
 assert.equal(s.ackStage,2);assert.equal(s.activeEventData.stage,3);assert.equal(completeEvent(s,d),null);

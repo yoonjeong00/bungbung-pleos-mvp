@@ -26,14 +26,15 @@ test('Team 2 handoff: movement required for drive badges, restricted distance ho
  d=advance(s,d,{...baseline(),gear:'P',uxRestricted:null,odometerKm:10500}); // restriction signal missing
  assert.equal(d.distance,10);
  assert.equal(s.maxDistanceKm,10);
- assert.deepEqual(s.queuedEvents,[]);
+ // Only the parked new-badge card (first + cold, rewards-3) waits; nothing else is queued.
+ assert.deepEqual(s.queuedEvents,['badge']);
  // Clearing restriction applies accumulated ODO and queues growth once
  d=advance(s,d,{...baseline(),gear:'P',uxRestricted:false,odometerKm:10500});
  assert.equal(d.distance,500);
  assert.equal(s.maxDistanceKm,500);
- assert.deepEqual(s.queuedEvents,['growth']);
+ assert.deepEqual(s.queuedEvents,['badge','growth']);
  // Duplicate same-stage update does not duplicate growth event
  d=advance(s,d,{...baseline(),gear:'P',uxRestricted:false,odometerKm:10550});
- assert.deepEqual(s.queuedEvents,['growth']);
+ assert.deepEqual(s.queuedEvents,['badge','growth']);
 });
 console.log(`${checks} regression groups passed`);
