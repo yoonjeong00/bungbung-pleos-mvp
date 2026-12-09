@@ -1,13 +1,15 @@
-import {installRecording} from './recording.js?v=20261204-r6';
-import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261204-r6';
-import {DemoSession} from './demo-session.js?v=20261204-r6';
-import {PresentationController} from './presentation.js?v=20261204-r6';
-import {art as artwork} from './hmi-art.js?v=20261204-r6';
-import {icon} from './hmi-icons.js?v=20261204-r6';
-import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261204-r6';
-import {derive,initial,load,save,stages,readValue,signalValid} from './logic.js?v=20261204-r6';
-import {advance,takeEvent,completeEvent,enqueue,stickerCount} from './state-machine.js?v=20261204-r6';
-import {createLiveConnector} from './vehicle-live.js?v=20261204-r6';
+import {installRecording} from './recording.js?v=20261209-rewards-motion';
+import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261209-rewards-motion';
+import {DemoSession} from './demo-session.js?v=20261209-rewards-motion';
+import {PresentationController} from './presentation.js?v=20261209-rewards-motion';
+import {art as artwork} from './hmi-art.js?v=20261209-rewards-motion';
+import {icon} from './hmi-icons.js?v=20261209-rewards-motion';
+import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261209-rewards-motion';
+import {derive,initial,load,save,stages,readValue,signalValid} from './logic.js?v=20261209-rewards-motion';
+import {advance,takeEvent,completeEvent,enqueue,stickerCount} from './state-machine.js?v=20261209-rewards-motion';
+import {createLiveConnector} from './vehicle-live.js?v=20261209-rewards-motion';
+import {canPlayChildMotion,canPlayHatchMotion,ChildGrowthPlayback} from './growth-event-motion.js?v=20261209-rewards-motion';
+import {CHILD_GROWTH_ART,HATCH_ART,childGrowthScene,hatchMotionScene} from './growth-motion-art.js?v=20261209-rewards-motion';
 const art=(n,c='')=>artwork(n,`art ${c}`),$=s=>document.querySelector(s),fmt=n=>n===null?'—':Math.round(n).toLocaleString('ko-KR');
 let adbSimulation=false;
 const recordingMode=new URLSearchParams(location.search).get('record')==='1';
@@ -26,6 +28,80 @@ const motion=new PresentationController({onChange(active){
  room.classList.toggle('touch',Boolean(active));
  if(active){const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=active.payload.text;room.append(bubble)}
 }});
+const growthNative=liveCapable&&location.origin==='https://appassets.androidplatform.net';
+const growthReduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+let growthOverlay=null,growthAnchor=null,growthPageHidden=false;
+const motionKinds={
+ child:{ready:false,art:CHILD_GROWTH_ART,selector:'[data-action="confirm"]',page:'.simple-event',gate:canPlayChildMotion,
+  scene:childGrowthScene,duration:4600,kicker:'주차 중 · 첫 성장',title:'어린이 토토로 성장했어요'},
+ hatch:{ready:false,art:HATCH_ART,selector:'[data-action="welcome-start"]',page:'.page-content',gate:canPlayHatchMotion,
+  scene:hatchMotionScene,duration:4900,kicker:'주차 중 · 첫 만남',title:'알에서 아기 토토가 태어나요'}
+};
+let growthKind=null;
+function growthAnchorNode(kind){
+ const item=motionKinds[kind];return item?$('.app-window:has('+item.page+' '+item.selector+')'):null;
+}
+function showGrowthMotion(kind,item){
+ if(growthOverlay||!growthAnchorNode(kind))return false;
+ growthOverlay=document.createElement('section');growthKind=kind;
+ growthOverlay.className='tg-panel tg-overlay';growthOverlay.dataset.motion=kind;
+ growthOverlay.setAttribute('aria-label',item.title);
+ growthOverlay.innerHTML=item.scene()+
+  '<header class="tg-caption"><div class="tg-kicker">'+item.kicker+'</div><h1>'+item.title+'</h1></header>'+
+  '<button class="tg-button tg-skip" type="button">건너뛰기</button>';
+ const skip=growthOverlay.querySelector('button');
+ skip.onclick=()=>item.playback.stop();
+ document.body.append(growthOverlay);placeGrowthMotion();skip.focus({preventScroll:true});
+ return true;
+}
+function hideGrowthMotion(kind,item,reason){
+ if(growthKind!==kind)return;
+ growthOverlay?.remove();growthOverlay=null;growthKind=null;
+ if(growthAnchor)growthAnchor.inert=false;
+ growthAnchor=null;
+ if(reason!=='safety')growthAnchorNode(kind)?.querySelector(item.selector)?.focus({preventScroll:true});
+}
+for(const [kind,item] of Object.entries(motionKinds)){
+ item.playback=new ChildGrowthPlayback({
+  duration:item.duration,
+  eligible:()=>growthNative&&item.ready&&item.gate({
+   vehicle:v,derived:d,state:s,live:isLive()&&!adbSimulation,preview:Boolean(previewEvent),
+   visible:!document.hidden&&!growthPageHidden&&Boolean(growthAnchorNode(kind)),
+   foreground:window.__bungbungMotionForeground===true,reduced:growthReduced?.matches===true
+  }),
+  show:()=>showGrowthMotion(kind,item),
+  hide:reason=>hideGrowthMotion(kind,item,reason)
+ });
+}
+function placeGrowthMotion(){
+ if(!growthOverlay)return;
+ const anchor=growthAnchorNode(growthKind);
+ if(!anchor){motionKinds[growthKind].playback.stop('safety');return;}
+ if(growthAnchor&&growthAnchor!==anchor)growthAnchor.inert=false;
+ growthAnchor=anchor;anchor.inert=true;
+ const r=anchor.getBoundingClientRect();
+ Object.assign(growthOverlay.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+}
+function syncChildMotion(){
+ for(const item of Object.values(motionKinds))item.playback.refresh();
+ placeGrowthMotion();
+}
+if(growthNative){
+ const preload=new Map();
+ for(const item of Object.values(motionKinds)){
+  Promise.all(item.art.map(src=>{
+   if(!preload.has(src)){const img=new Image();img.src=src;preload.set(src,img.decode());}
+   return preload.get(src);
+  })).then(()=>{item.ready=true;syncChildMotion();}).catch(()=>{}); // The original form remains usable.
+ }
+ window.addEventListener('bungbung-motion-foreground',syncChildMotion);
+ window.addEventListener('pagehide',()=>{growthPageHidden=true;syncChildMotion();});
+ window.addEventListener('pageshow',()=>{growthPageHidden=false;syncChildMotion();});
+ window.addEventListener('resize',placeGrowthMotion);
+ document.addEventListener('visibilitychange',syncChildMotion);
+ growthReduced?.addEventListener('change',syncChildMotion);
+}
 const badges=[['first','첫 드라이브','토토와 첫 주행을 함께했어요'],['meal','배부른 날','주유 후 토토가 기운을 되찾았어요'],['grow','첫 성장','함께 달리며 한 단계 성장했어요'],['cold','추운 날 드라이브',`${TEMP_THRESHOLDS.coldMaxC}° 이하 추운 날에 함께 달렸어요`],['time','함께한 시간','함께한 시간 배지는 준비 중이에요'],['mileage','1만 km의 추억','누적 거리 배지는 준비 중이에요']];
 const items=[['headphones','헤드폰'],['scarf','머플러'],['cap','베레모'],['flower','꽃 브로치'],['star','별 브로치'],['knit','니트 모자']];
 const btn=(label,action,cls='primary')=>`<button class="${cls}" data-action="${action}">${label}</button>`;
@@ -39,16 +115,51 @@ const bar=()=>`<span class="progress" role="progressbar" aria-label="성장 진�
 function rail(){return `<aside class="vehicle-rail"><div class="rail-top"><span class="rail-gear">${v.gear||'—'}</span>${!d.parked&&!d.restricted?`<div class="rail-speed">${fmt(demoSpeedKmH)}<small>km/h</small></div>`:''}</div>${d.parked||d.restricted?'<div class="rail-speed">0<small> km/h</small></div>':'<div class="belt">♧ &nbsp; 안전벨트를 착용하세요</div>'}${art('car','rail-car')}<div class="rail-fuel"><div class="fuel-pill">${icon('fuel')}<b>${fmt(d.range)} <small>km</small></b></div>${d.range!==null?`<div class="fuel-track"><i style="width:${Math.min(100,d.range/7)}%"></i></div>`:''}</div></aside>`}
 function tabs(){return `<nav class="app-tabs" aria-label="앱 메뉴">${[['home','home','내 방'],['growth','growth','성장 기록'],['closet','closet','꾸미기']].map(([id,i,t])=>`<button data-page="${id}" class="${page===id||(page==='badges'&&id==='growth')?'active':''}">${icon(i)}${t}</button>`).join('')}</nav>`}
 function heading(title,sub='',back=false,extra=''){return `<div class="page-heading">${back?btn(icon('back'),'back','back'):''}<h1>${title}</h1>${sub?`<p class="subtitle">${sub}</p>`:''}${extra}</div>`}
-function home(){return `${heading(escapeHtml(s.petName||'토토')+petParticle(s.petName,'과','와')+' 잠시 쉬어가요',d.temp!==null&&d.temp<=TEMP_THRESHOLDS.coldMaxC?'추운 날이에요 · 따뜻하게 챙겨 입어요':'',false,btn('이름 바꾸기','rename','rename-button'))}<div class="page-content home-layout"><div class="room-stage"><img class="room-image" src="hmi-assets/home-room.png" alt="하얀 음악방에서 쉬는 두 귀의 토토"><button class="room-pet-button" data-action="pet" aria-label="토토 쓰다듬기"></button><div class="room-distance">함께 달린 거리<b>${distanceText()}</b></div><div class="room-level">${icon('growth')}<b>Lv.${d.stage} ${stages[d.stage].name}</b>${bar()}<span>${d.next?`다음 성장까지 ${d.distancePending?'준비 중':remaining()+' km'}`:'모든 성장 완료'}</span></div></div><div class="home-side"><button class="metric-link surface" data-page="range">${icon('fuel')}<span>주행 가능 거리<strong>${fmt(d.range)} km</strong></span>${icon('right','chev')}</button><button class="metric-link surface" data-action="summary">${icon('route')}<span>오늘의 주행<strong>${fmt(readValue(v,'tripDistanceKm'))} km · ${fmt(readValue(v,'tripTimeMin'))}분</strong></span>${icon('right','chev')}</button><div class="closet-shortcut surface"><div class="mini-items">${art('headphones')}${art('cap')}</div><small>적용 소품: ${items.find(([id])=>id===(s.hat==='none'?'headphones':s.hat))?.[1]||'헤드폰'} · 방은 대표 이미지(성장·착용 합성 준비 중)</small>${btn('옷장 열기　'+icon('right'),'closet')}</div></div></div>${tabs()}`}
-function growth(){return `${heading('함께 자라는 토토',`함께 달린 거리 ${distanceText()}${metText()?' · '+metText():''}`)}<div class="page-content growth-layout"><div class="growth-cards">${stages.slice(1).map((stage,i)=>`<button data-stage="${i+1}" class="growth-card surface ${d.stage===i+1?'current':d.stage<i+1?'future':''}">${art('stage'+(i+1),'stage-art')}<h2>0${i+1} ${stage.name}</h2><p>${i?fmt(stage.km)+' km':'첫 만남'}</p>${stageDate(i+1)?`<small class="stage-date">${stageDate(i+1)}</small>`:''}</button>`).join('')}</div><div class="growth-progress surface">${d.next?`다음 성장까지 ${d.distancePending?'준비 중':remaining()+' km'}`:'토토가 어른이 되었어요'}${bar()}</div><div class="badge-strip">${badges.slice(0,3).map(([id,name])=>{const owned=s.badges.includes(id);return `<button data-badge="${id}" class="${owned?'':'badge-locked'}" aria-label="${name}${owned?'':' · 잠김'}">${art('badge-'+id)}${name}${owned?'':icon('lock','lock')}</button>`}).join('')}</div></div>${tabs()}`}
+const visibleStage=()=>s.ackStage||1;
+const parkedIcon=(name,cls='parked-card-icon')=>`<img class="${cls}" src="hmi-assets/parked-ui/${name}.png" width="108" height="108" alt="" decoding="async">`;
+function home(){
+ const selected=items.find(([id])=>id===(s.hat==='none'?'headphones':s.hat)&&s.items.includes(id));
+ const owned=items.filter(([id])=>s.items.includes(id)).length;
+ const tripKm=readValue(v,'tripDistanceKm'),tripMin=readValue(v,'tripTimeMin');
+ const trip=(tripKm>0||tripMin>0)?[tripKm===null?'':fmt(tripKm)+' km',tripMin===null?'':fmt(tripMin)+'분'].filter(Boolean).join(' · '):'오늘 주행 기록이 아직 없어요';
+ const next=d.next?(d.distancePending?'다음 성장 거리 준비 중':'다음 성장까지 '+remaining()+' km'):'모든 성장 완료';
+ const totalProgress=d.distancePending||d.distance===null?0:d.next?Math.min(100,Math.max(0,d.distance/d.next.km*100)):100;
+ const petName=s.petName||'토토';
+ const cold=d.temp!==null&&d.temp<=TEMP_THRESHOLDS.coldMaxC;
+ return `<div class="room-home-frame"><header class="room-home-head">
+ <div><div class="room-eyebrow">마이카펫 <span aria-hidden="true">/</span> 01 내 방</div>
+ <h1>${escapeHtml(petName)+petParticle(petName,'과','와')} 잠시 쉬어가요</h1>
+ <p>${cold?'추운 날이에요 · 따뜻하게 챙겨 입어요':escapeHtml(petName)+petParticle(petName,'과','와')+' 쉬어가는 정차 화면'}</p></div>
+ <div class="room-home-status">${btn('이름 바꾸기','rename','rename-button')}<span class="parked-chip">P · 주차 중</span></div>
+ </header>
+ <div class="page-content home-layout">
+  <div class="home-room">
+   <div class="room-stage"><img class="room-image" src="hmi-assets/home-room.png" alt="하얀 음악방에서 쉬는 두 귀의 토토"><button class="room-pet-button" data-action="pet" aria-label="토토 쓰다듬기"></button></div>
+   <div class="room-level surface"><b>Lv.${visibleStage()} ${stages[visibleStage()].name}</b>
+    <span class="progress" role="progressbar" aria-label="다음 성장 목표까지 누적 거리 진행도" aria-valuemin="0" aria-valuemax="100" ${d.distancePending?'aria-valuetext="주행 거리 미수신"':`aria-valuenow="${Math.round(totalProgress)}"`}><i style="width:${totalProgress}%"></i></span>
+    <span class="room-level-detail">함께 ${distanceText()} · ${next}</span></div>
+  </div>
+  <aside class="home-side" aria-label="토토와 함께">
+   <h2>토토와 함께</h2>
+   <button class="parked-link surface" data-action="summary"><span class="parked-link-head"><span class="parked-icon-tile">${parkedIcon('route')}</span><strong>오늘의 주행</strong>${icon('right','chev')}</span><span class="parked-link-meta">${trip}</span></button>
+   <button class="parked-link surface" data-page="closet"><span class="parked-link-head"><span class="parked-icon-tile">${parkedIcon('closet')}</span><strong>토토의 옷장</strong>${icon('right','chev')}</span><span class="parked-link-meta">보유 소품 ${owned}개<br>${selected?'선택한 소품: '+selected[1]:'아직 선택한 소품이 없어요'}</span></button>
+  </aside>
+ </div>${tabs()}</div>`;
+}
+function growth(){
+ const stageNow=visibleStage();
+ const cards=stages.slice(1).map((stage,i)=>{
+  const level=i+1,locked=level>stageNow;
+  return `<button data-stage="${level}" class="growth-card surface ${level===stageNow?'current':locked?'future':''}" aria-label="${stage.name}${locked?' · 잠김':''}"><span class="stage-visual">${locked?parkedIcon('lock','stage-lock'):art('stage'+level,'stage-art')}</span><h2>0${level} ${stage.name}</h2><p>${i?fmt(stage.km)+' km':'첫 만남'}</p>${!locked&&stageDate(level)?`<small class="stage-date">${stageDate(level)}</small>`:''}</button>`;
+ }).join('');
+ return `${heading('함께 자라는 토토',`함께 달린 거리 ${distanceText()}${metText()?' · '+metText():''}`)}<div class="page-content growth-layout"><div class="growth-cards">${cards}</div><div class="growth-progress surface">${d.next?`다음 성장까지 ${d.distancePending?'준비 중':remaining()+' km'}`:'토토가 어른이 되었어요'}${bar()}</div><div class="badge-strip">${badges.slice(0,3).map(([id,name])=>{const owned=s.badges.includes(id);return `<button data-badge="${id}" class="${owned?'':'badge-locked'}" aria-label="${name}${owned?'':' · 잠김'}">${art('badge-'+id)}${name}${owned?'':icon('lock','lock')}</button>`}).join('')}</div></div>${tabs()}`;
+}
 // Earned date (badgeEarnedAt, saved since the badge was given). Older saves may not have one.
 const earnedDate=id=>{const at=s.badgeEarnedAt?.[id];return Number.isFinite(at)&&at>0?new Date(at).toLocaleDateString('ko-KR'):''};
-function badgePage(){const b=badges.find(x=>x[0]===selectedBadge),owned=s.badges.includes(b[0]);return `${heading('배지 도감','함께 만든 작은 기록',true,`<span class="count">획득한 배지 <b>${s.badges.filter(id=>badges.some(([b])=>b===id)).length} / ${badges.length}</b></span>`)}<div class="page-content badge-layout"><div class="badge-grid">${badges.map(([id,name])=>`<button data-badge="${id}" class="badge-card surface ${id===selectedBadge?'selected':''}">${art('badge-'+id)}<span>${name}</span>${s.badges.includes(id)?'':icon('lock','lock')}</button>`).join('')}</div><div class="badge-detail surface">${art('badge-'+b[0])}<h2>${b[1]}</h2><p>${b[2]}</p><span class="status-pill ${owned?'':'preview'}">${icon(owned?'check':'lock')}${owned?'획득 완료'+(earnedDate(b[0])?' · '+earnedDate(b[0]):''):['time','mileage'].includes(b[0])?'준비 중':'아직 잠겨 있어요'}</span>${art('stage3','detail-pet')}</div></div>${tabs()}`}
-function fittingArt(){return art(pending==='cap'?'wardrobe':'stage'+d.stage)+(pending!=='cap'&&pending!=='headphones'?art(pending,'fitting-overlay'):'')}
+function badgePage(){const b=badges.find(x=>x[0]===selectedBadge),owned=s.badges.includes(b[0]);return `${heading('배지 도감','함께 만든 작은 기록',true,`<span class="count">획득한 배지 <b>${s.badges.filter(id=>badges.some(([b])=>b===id)).length} / ${badges.length}</b></span>`)}<div class="page-content badge-layout"><div class="badge-grid">${badges.map(([id,name])=>`<button data-badge="${id}" class="badge-card surface ${id===selectedBadge?'selected':''}">${art('badge-'+id)}<span>${name}</span>${s.badges.includes(id)?'':icon('lock','lock')}</button>`).join('')}</div><div class="badge-detail surface">${art('badge-'+b[0])}<h2>${b[1]}</h2><p>${b[2]}</p><span class="status-pill ${owned?'':'preview'}">${icon(owned?'check':'lock')}${owned?'획득 완료'+(earnedDate(b[0])?' · '+earnedDate(b[0]):''):['time','mileage'].includes(b[0])?'준비 중':'아직 잠겨 있어요'}</span>${art('stage'+visibleStage(),'detail-pet')}</div></div>${tabs()}`}
 function updateItemSelection(){
  const owned=s.items.includes(pending),item=items.find(([id])=>id===pending);
- $('.fitting-art').innerHTML=fittingArt();
- $('.fitting-name').textContent=`${owned?'선택한 소품':'착용 미리보기'} · ${item[1]}`;
+ $('.fitting-name').textContent=`${owned?'선택한 소품':'잠긴 소품'} · ${item[1]}`;
  document.querySelectorAll('[data-item]').forEach(card=>{
   card.classList.toggle('selected',card.dataset.item===pending);
   card.setAttribute('aria-pressed',String(card.dataset.item===pending));
@@ -57,16 +168,16 @@ function updateItemSelection(){
  });
  const apply=$('.wardrobe-right [data-action="apply"]');apply.textContent=owned?'선택 저장':'아직 잠겨 있어요';apply.disabled=!owned;
 }
-function closet(){const item=items.find(x=>x[0]===pending)||items[2],owned=s.items.includes(pending);return `${heading('오늘의 토토를 꾸며요')}<div class="page-content wardrobe-layout"><div class="fitting surface"><div class="fitting-art">${fittingArt()}</div><p class="fitting-name">${owned?'선택한 소품':'착용 미리보기'} · ${item[1]}</p><small class="wardrobe-message">대표 이미지 · 착용 합성 준비 중. 소품 선택만 저장돼요.</small></div><div class="wardrobe-right"><div class="category-tabs">${['소품','의상','방'].map(t=>`<button data-category="${t}" class="${category===t?'active':''}">${t}</button>`).join('')}</div>${category==='소품'?`<div class="item-grid">${items.map(([id,name])=>`<button data-item="${id}" aria-pressed="${pending===id}" class="item-card surface ${pending===id?'selected':''}">${art(id)}<span>${name}</span><span class="item-state">${pending===id?icon('check'):s.items.includes(id)?'':icon('lock')}</span></button>`).join('')}</div>`:`<div class="simple-event surface" style="flex:1">${category==='방'?art('wardrobe'):art('stage2')}<p>${category==='방'?'방 꾸미기':'의상 변경'} · 준비 중</p><small>현재는 기본 디자인으로 보여드려요.</small></div>`}<div class="actions">${btn('취소','cancel','secondary')}${category==='소품'?`<button class="primary" data-action="apply" ${owned?'':'disabled'}>${owned?'선택 저장':'아직 잠겨 있어요'}</button>`:''}</div></div></div>${tabs()}`}
+function closet(){const item=items.find(x=>x[0]===pending)||items[2],owned=s.items.includes(pending);return `${heading('오늘의 토토를 꾸며요')}<div class="page-content wardrobe-layout"><div class="fitting surface"><div class="fitting-art">${art('stage'+visibleStage())}</div><div class="fitting-caption"><b>토토 기본 모습</b><small class="wardrobe-message">소품 선택은 저장돼요. 착용 미리보기는 준비 중이에요.</small><p class="fitting-name">${owned?'선택한 소품':'잠긴 소품'} · ${item[1]}</p></div></div><div class="wardrobe-right"><div class="category-tabs">${['소품','의상','방'].map(t=>`<button data-category="${t}" class="${category===t?'active':''}">${t}</button>`).join('')}</div>${category==='소품'?`<div class="item-grid">${items.map(([id,name])=>`<button data-item="${id}" aria-pressed="${pending===id}" class="item-card surface ${pending===id?'selected':''}">${art(id)}<span>${name}</span><span class="item-state">${pending===id?icon('check'):s.items.includes(id)?'':icon('lock')}</span></button>`).join('')}</div>`:`<div class="simple-event surface" style="flex:1">${category==='방'?art('wardrobe'):art('stage2')}<p>${category==='방'?'방 꾸미기':'의상 변경'} · 준비 중</p><small>현재는 기본 디자인으로 보여드려요.</small></div>`}<div class="actions">${btn('취소','cancel','secondary')}${category==='소품'?`<button class="primary" data-action="apply" ${owned?'':'disabled'}>${owned?'선택 저장':'아직 잠겨 있어요'}</button>`:''}</div></div></div>${tabs()}`}
 // Reward dates (rewards-2). Stage dates exist only from this update on; earlier stages say "날짜 기록 전".
 const dateText=at=>Number.isFinite(at)&&at>0?new Date(at).toLocaleDateString('ko-KR'):'';
-const stageDate=k=>dateText(s.stageReachedAt?.[k])||(k<=Math.max(s.ackStage||1,d.stage)?'날짜 기록 전':'');
+const stageDate=k=>dateText(s.stageReachedAt?.[k])||(k<=visibleStage()?'날짜 기록 전':'');
 const metText=()=>!dateText(s.metAt)?'':s.metAtEstimated?`${dateText(s.metAt)}부터 함께 기록`:`처음 만난 날 ${dateText(s.metAt)}`;
 // Weekly sticker: earned on the first ride day of a week (usually the Monday commute), shown only when parked.
 // Totals are cumulative counts only — never a streak (spec 7.1 원칙 2).
-function stickerPage(){const n=Math.max(1,stickerCount(s));return `${heading('주간 스티커','한 주를 함께 시작해요',true)}<div class="page-content event-layout"><div class="event-picture">${art('stage'+d.stage)}</div><div class="event-content"><span class="status-pill">${icon('check')} 이번 주 첫 출발</span><h2>이번 주도 같이 출발!</h2><p class="sticker-count">스티커 ${n}장</p><div class="reward-row surface">${icon('growth')}지금까지 모은 스티커 ${fmt(s.weeklyStickers||0)}장</div><div class="reward-row surface">${icon('route')}함께 달린 날 ${fmt(s.rideDayCount||0)}일</div>${btn('내 방으로 →','confirm')}</div></div>`}
+function stickerPage(){const n=Math.max(1,stickerCount(s));return `${heading('주간 스티커','한 주를 함께 시작해요',true)}<div class="page-content event-layout"><div class="event-picture">${art('stage'+visibleStage())}</div><div class="event-content"><span class="status-pill">${icon('check')} 이번 주 첫 출발</span><h2>이번 주도 같이 출발!</h2><p class="sticker-count">스티커 ${n}장</p><div class="reward-row surface">${icon('growth')}지금까지 모은 스티커 ${fmt(s.weeklyStickers||0)}장</div><div class="reward-row surface">${icon('route')}함께 달린 날 ${fmt(s.rideDayCount||0)}일</div>${btn('내 방으로 →','confirm')}</div></div>`}
 function eventPage(type){if(type==='sticker')return stickerPage();if(type==='birth')return welcome(s.petName,icon,{rename:previewEvent==='birth'});const shownStage=type==='growth'?(s.activeEventData?.stage||d.stage):d.stage;if(type==='recovery'){const r=s.activeEventData?.refuel||s.refuelDetails||{beforeKm:49,afterKm:620};return `${heading('주유 회복 이벤트','주유로 되찾은 에너지',true)}<div class="page-content event-layout"><div class="event-picture">${art('recovery')}</div><div class="event-content"><span class="status-pill">${icon('check')} 주유 후 회복</span><h2>냠냠, 배불러요!</h2><p>다시 함께 달릴 준비가 됐어요</p><div class="range-card"><h3>${icon('fuel')} 주행 가능 거리</h3><div class="range-values"><span class="before">${fmt(r.beforeKm)}<small> km</small></span><span class="arrow">→</span><span class="after">${fmt(r.afterKm)}<small> km</small></span></div></div><div class="reward-row surface">${art('badge-meal')}배부른 날 · 배지 획득</div><div class="reward-row surface">${art('bowl')}밥그릇 · 소품 획득</div>${btn('내 방으로　→','confirm')}</div></div>`}
-if(type==='summary')return `${heading('오늘도 함께 달렸어요','토토와 하루를 마무리해요',true)}<div class="page-content event-layout"><div class="event-picture">${art('summary')}</div><div class="event-content"><div class="summary-metrics"><div class="surface"><h3>${icon('route')} 오늘 달린 거리</h3><strong>${fmt(readValue(v,'tripDistanceKm'))}<small> km</small></strong></div><div class="surface"><h3>${icon('clock')} 함께한 시간</h3><strong>${fmt(readValue(v,'tripTimeMin'))}<small> 분</small></strong></div></div><div class="summary-total surface">${icon('growth')}함께 달린 거리<strong>${d.distancePending?'준비 중':`${fmt(d.distance)}<small> km</small>`}</strong></div><div class="reward-row surface">${art('badge-meal')}${s.badges.includes('meal')?'획득한 배지 · 배부른 날':'오늘의 기록을 간직해요'}</div><p class="farewell">오늘도 수고 많으셨어요.</p><div class="actions">${btn('내 방으로','confirm','secondary')}${btn('확인','confirm')}</div></div></div>`;
+if(type==='summary')return `${heading('오늘도 함께 달렸어요','토토와 하루를 마무리해요',true)}<div class="page-content event-layout"><div class="event-picture">${art('summary')}</div><div class="event-content"><div class="summary-metrics"><div class="surface"><h3>${icon('route')} 오늘 달린 거리</h3><strong>${fmt(readValue(v,'tripDistanceKm'))}<small> km</small></strong></div><div class="surface"><h3>${icon('clock')} 함께한 시간</h3><strong>${fmt(readValue(v,'tripTimeMin'))}<small> 분</small></strong></div></div><div class="summary-total surface">${icon('growth')}함께 달린 거리<strong>${d.distancePending?'준비 중':`${fmt(d.distance)}<small> km</small>`}</strong></div><div class="reward-row surface">${art('badge-meal')}${s.badges.includes('meal')?'획득한 배지 · 배부른 날':'오늘의 기록을 간직해요'}</div><p class="farewell">오늘도 수고 많으셨어요.</p><button class="metric-link surface summary-range" data-action="summary-range">${icon('fuel')}<span>주행 가능 거리 <b>${d.range===null?'—':fmt(d.range)+' km'}</b></span>${icon('right','chev')}</button><div class="actions">${btn('내 방으로','confirm','secondary')}${btn('확인','confirm')}</div></div></div>`;
 return `${heading(type==='birth'?'토토와의 첫 만남':'함께 달리며 자랐어요')}<div class="page-content simple-event growth-enter">${art('stage'+(type==='birth'?1:shownStage))}<h2>${type==='birth'?'안녕, 나는 토토야!':stages[shownStage].name+' 토토로 성장했어요'}</h2><p>${type==='birth'?'우리 함께 달려볼까요?':fmt(d.distance)+' km의 동행을 기억할게요'}</p>${btn('함께하기','confirm')}</div>`}
 // Team driving artwork, adapted to the current isolated demo session and acknowledged stage.
 // Refuel moment: shown for a short fixed time after the range jumps up, then one re-render clears it (no animation).
@@ -92,12 +203,15 @@ function driveMood(){
 function criticalWarning(){return `<section class="critical-warning" role="alert"><h1>차량 경고를 확인해 주세요</h1><p>안전한 곳에 정차하고 차량의 경고 안내를 따라 주세요.</p><small>캐릭터·꾸미기·성장 처리가 잠시 중단돼요 · 모의 경고 시연</small></section>`;}
 function mapPanel(){return `<section class="map-panel"><div class="map-fill">${art('map')}</div><div class="turn-card"><span class="turn-arrow"><svg viewBox="0 0 32 32" width="100%" height="100%"><path d="M6 28V15Q6 9 12 9H25M19 3L26 9L19 15" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg></span><b>300 m 앞 우회전</b>${icon('right')}</div><div class="eta">${icon('route')}<b>12분 · <small>6.4 km</small></b></div></section>`}
 function drive(){const visibleStage=s.ackStage||1,mood=driveMood(),rain=!mood&&raining(),waiting=demoSpeedKmH===0&&v.gear==='D';return `${mapPanel()}<section class="drive-app"><div class="drive-brand">${art('logo')}<b>마이카펫</b><span class="weather-label">${icon(mood?mood.icon:rain?'wiper':'route')}${mood?mood.label:rain?'와이퍼 작동 중':waiting?'신호 대기 · D':'함께 달리는 중'}</span></div><div class="drive-character ${rain?'':'basic'} ${!mood&&!rain&&visibleStage===1?'departure-scene':''} ${mood?'mood-scene':''} ${!mood&&(rain||visibleStage!==1)?'cutout-scene':''}">${mood?`<img class="art drive-pet" src="hmi-assets/bungbung_child_${mood.image}.png" alt="${mood.label} 상태의 토토" decoding="async">`:!rain&&visibleStage===1?'<div class="departure-visual"><img class="departure-art" src="hmi-assets/toto-departure.webp" width="1440" height="810" alt="안전벨트를 매고 함께 출발하는 토토" decoding="async"></div>':art(rain?'rain':'stage'+visibleStage)}<div class="drive-stats">${d.range===null?'':`<span>${icon('fuel')}${fmt(d.range)} km</span>`}${d.temp===null?'':`<span>${icon('temp')}${fmt(d.temp)}°</span>`}</div></div><div class="drive-message">${icon(mood?mood.icon:rain?'rain':'check')}<span>${mood?mood.message:rain?'톡톡, 비가 와요':waiting?'잠시 멈췄어요':'오늘도 함께 달려요'}</span><small class="drive-stage-label">성장 단계: ${stages[visibleStage].name}</small></div></section>`}
-function render(){if(liveCapable)window.__bungbungGrowthNote=growthNote();motion.stop('render');motion.setParked(d.parked&&!document.hidden);const event=d.parked?(previewEvent||takeEvent(s,d)):null;$('#screen-body').classList.toggle('driving',!d.parked&&!d.restricted);$('#screen-body').innerHTML=rail()+(d.dangerous?(!d.parked&&!d.restricted?mapPanel():'')+criticalWarning():d.restricted?`<section class="locked">${icon('lock')}<h1>차량 상태를 확인하고 있어요</h1><p>사용 가능한 상태에서 다시 만나요.<br>캐릭터와 상호작용이 잠시 중단됩니다.</p></section>`:!d.parked?drive():`<section class="app-window"><div class="app-brand">${art('logo','logo')}마이카펫 <span class="parked-chip">주차 중</span></div>${event?eventPage(event):page==='home'?home():page==='growth'?growth():page==='badges'?badgePage():page==='closet'?closet():`${heading('주행 가능 거리','',true)}<div class="page-content metric-detail">${art('stage'+d.stage)}<div><h2>${d.range===null?'차량 정보를 기다리고 있어요':d.demoRange===null?'차에서 받은 주행 가능 거리예요':d.demoRange<FUEL_THRESHOLDS.lowFuelKm?'배고파… 주유소 들를까?':d.demoRange<FUEL_THRESHOLDS.hungryKm?'조금 출출해':'배불러, 든든해!'}</h2><strong>${fmt(d.range)} km</strong><p>${d.range===null?'차량에서 제공되지 않는 정보예요.':d.demoRange===null?'실차 값은 지금은 표시만 해요.':'현재는 모의 주행 가능 거리 증가로 회복을 시연해요.'}</p>${btn('내 방으로','home')}</div></div>`}</section>`);session.checkpoint(s);syncForm();$('#demo-return').hidden=!session.active;$('.mock-label').textContent=session.active?'모의 데이터 · 시연 중 (저장 안 함)':usesMockData(v)?'모의 데이터':'실차 연결 시험 중';$('#data-source').textContent=recordingMode?'시연용 모의 차량 데이터 · 실제 SDK 연동 영상 아님':adbSimulation?'앱 동작: ADB 모의 데이터 · SDK 거리는 별도 표시':isLive()?'앱 동작: 실차 연결 시험 중 · 주행 제한·기어 신호로 화면 판단':'앱 동작: 모의 차량 데이터 · SDK 거리는 별도 표시'}
+function render(vehicleUpdate=false){if(liveCapable)window.__bungbungGrowthNote=growthNote();motion.stop('render');motion.setParked(d.parked&&!document.hidden);const event=d.parked?(previewEvent||takeEvent(s,d)):null;$('#screen-body').classList.toggle('driving',!d.parked&&!d.restricted);// A live heartbeat must not destroy the focused name input or its IME connection.
+ // Only retain the same parked naming screen; safety and navigation still replace it.
+ const keepNameForm=vehicleUpdate&&isLive()&&!adbSimulation&&event==='birth'&&!d.restricted&&!d.dangerous&&$('.welcome-layout #pet-name')?.isConnected===true;
+ if(!keepNameForm)$('#screen-body').innerHTML=rail()+(d.dangerous?(!d.parked&&!d.restricted?mapPanel():'')+criticalWarning():d.restricted?`<section class="locked">${icon('lock')}<h1>차량 상태를 확인하고 있어요</h1><p>사용 가능한 상태에서 다시 만나요.<br>캐릭터와 상호작용이 잠시 중단됩니다.</p></section>`:!d.parked?drive():`<section class="app-window${!event&&page==='home'?' app-window--room':''}">${!event&&page==='home'?'':`<div class="app-brand">${art('logo','logo')}마이카펫 <span class="parked-chip">주차 중</span></div>`}${event?eventPage(event):page==='home'?home():page==='growth'?growth():page==='badges'?badgePage():page==='closet'?closet():`${heading('주행 가능 거리','',true)}<div class="page-content metric-detail">${art('stage'+d.stage)}<div><h2>${d.range===null?'차량 정보를 기다리고 있어요':d.demoRange===null?'차에서 받은 주행 가능 거리예요':d.demoRange<FUEL_THRESHOLDS.lowFuelKm?'배고파… 주유소 들를까?':d.demoRange<FUEL_THRESHOLDS.hungryKm?'조금 출출해':'배불러, 든든해!'}</h2><strong>${fmt(d.range)} km</strong><p>${d.range===null?'차량에서 제공되지 않는 정보예요.':d.demoRange===null?'실차 값은 지금은 표시만 해요.':'현재는 모의 주행 가능 거리 증가로 회복을 시연해요.'}</p>${btn('내 방으로','home')}</div></div>`}</section>`);session.checkpoint(s);syncForm();$('#demo-return').hidden=!session.active;$('.mock-label').classList.toggle('live-source',isLive()&&!usesMockData(v));$('.mock-label').textContent=session.active?'모의 데이터 · 시연 중 (저장 안 함)':usesMockData(v)?'모의 데이터':'실차 연결 시험 중';$('#data-source').textContent=recordingMode?'시연용 모의 차량 데이터 · 실제 SDK 연동 영상 아님':adbSimulation?'앱 동작: ADB 모의 데이터 · SDK 거리는 별도 표시':isLive()?'앱 동작: 실차 연결 시험 중 · 주행 제한·기어 신호로 화면 판단':'앱 동작: 모의 차량 데이터 · SDK 거리는 별도 표시';syncChildMotion()}
 $('#system-dock').innerHTML=`<div class="climate">22° ${icon('seat')}</div><span class="dock-separator"></span><div class="dock-apps">${['home','nav','music','phone','grid','settings'].map(n=>`<span class="dock-item ${n==='nav'?'selected':''}" aria-hidden="true">${icon(n)}</span>`).join('')}</div><span class="dock-separator"></span><div class="climate">${icon('seat')} 22°</div>`;
 let toastTimer;function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2200)}
 function syncForm(){for(const k of ['gear','ignition','odometerKm','rangeRemainingKm','outsideTempC','tripDistanceKm','tripTimeMin','uxRestricted']){const el=$('#manual').elements[k];el.value=v[k]===null?(k==='uxRestricted'?'null':''):String(v[k])}}
-provider.subscribe(next=>{const before=originOf(v,'rangeRemainingKm')==='mock'?readValue(v,'rangeRemainingKm'):null,after=originOf(next,'rangeRemainingKm')==='mock'?readValue(next,'rangeRemainingKm'):null;if(before!==null&&after!==null&&after-before>=FUEL_THRESHOLDS.refuelJumpKm)markRefuel();v=next;d=advance(s,d,v,{records:!session.active});if(!d.parked)previewEvent=null;render()});
-$('#screen-body').addEventListener('click',e=>{const el=e.target.closest('button');if(!el||!d.parked||document.hidden||el.isConnected===false||el.disabled)return;if(el.dataset.page){if(page===el.dataset.page)return;page=el.dataset.page;pending=s.hat==='none'?'headphones':s.hat;render();return}if(el.dataset.badge){selectedBadge=el.dataset.badge;page='badges';render();return}if(el.dataset.stage){toast(`${stages[+el.dataset.stage].name} · ${+el.dataset.stage<=d.stage?'성장 기록':'함께 '+fmt(stages[+el.dataset.stage].km)+' km를 달리면 만나요'}`);return}if(el.dataset.category){if(category===el.dataset.category)return;category=el.dataset.category;render();return}if(el.dataset.item){if(pending===el.dataset.item)return;pending=el.dataset.item;updateItemSelection();return}switch(el.dataset.action){case'rename':previewEvent='birth';break;case'welcome-start':{const input=$('#pet-name');if(!input)return;s.petName=cleanPetName(input.value);s.onboardingComplete=true;if(!previewEvent&&!Number.isFinite(s.metAt)){const at=Date.now();s.metAt=at;s.metAtEstimated=false;(s.stageReachedAt??={})[1]=at;}if(previewEvent)previewEvent=null;else if(s.activeEvent==='birth')completeEvent(s,d);if(isLive())d=advance(s,d,v,{records:!session.active});page='home';break;}case'pet':motion.start('joy',{duration:1600,payload:{text:petLine()}});return;case'closet':page='closet';pending=s.hat==='none'?'headphones':s.hat;category='소품';break;case'home':page='home';previewEvent=null;break;case'back':if(previewEvent)previewEvent=null;else if(s.activeEvent)completeEvent(s,d);page=page==='badges'?'growth':'home';break;case'summary':previewEvent='summary';break;case'cancel':pending=s.hat==='none'?'headphones':s.hat;page='home';break;case'apply':if(category!=='소품'){toast('현재 기본 제공 디자인을 사용 중이에요.');return}if(!s.items.includes(pending)){toast('아직 잠긴 소품이에요. 미리보기만 가능해요.');return}s.hat=pending==='headphones'?'none':pending;session.checkpoint(s);toast('소품 선택을 저장했어요. 착용 이미지는 예시예요.');return;case'confirm':if(previewEvent)previewEvent=null;else completeEvent(s,d);page='home';break}render()});
+provider.subscribe(next=>{const before=originOf(v,'rangeRemainingKm')==='mock'?readValue(v,'rangeRemainingKm'):null,after=originOf(next,'rangeRemainingKm')==='mock'?readValue(next,'rangeRemainingKm'):null;if(before!==null&&after!==null&&after-before>=FUEL_THRESHOLDS.refuelJumpKm)markRefuel();v=next;d=advance(s,d,v,{records:!session.active});if(!d.parked)previewEvent=null;render(true)});
+$('#screen-body').addEventListener('click',e=>{const el=e.target.closest('button');if(!el||growthOverlay||!d.parked||document.hidden||el.isConnected===false||el.disabled)return;if(el.dataset.page){if(page===el.dataset.page)return;page=el.dataset.page;pending=s.hat==='none'?'headphones':s.hat;render();return}if(el.dataset.badge){selectedBadge=el.dataset.badge;page='badges';render();return}if(el.dataset.stage){toast(`${stages[+el.dataset.stage].name} · ${+el.dataset.stage<=visibleStage()?'성장 기록':'함께 '+fmt(stages[+el.dataset.stage].km)+' km를 달리면 만나요'}`);return}if(el.dataset.category){if(category===el.dataset.category)return;category=el.dataset.category;render();return}if(el.dataset.item){if(pending===el.dataset.item)return;pending=el.dataset.item;updateItemSelection();return}switch(el.dataset.action){case'rename':previewEvent='birth';break;case'welcome-start':{const input=$('#pet-name');if(!input)return;s.petName=cleanPetName(input.value);s.onboardingComplete=true;if(previewEvent)previewEvent=null;else if(s.activeEvent==='birth')completeEvent(s,d);if(!previewEvent&&!Number.isFinite(s.metAt)){const at=Date.now();s.metAt=at;s.metAtEstimated=false;(s.stageReachedAt??={})[1]=at;}if(isLive())d=advance(s,d,v,{records:!session.active});page='home';break;}case'pet':motion.start('joy',{duration:1600,payload:{text:petLine()}});return;case'closet':page='closet';pending=s.hat==='none'?'headphones':s.hat;category='소품';break;case'home':page='home';previewEvent=null;break;case'back':if(previewEvent)previewEvent=null;else if(s.activeEvent)completeEvent(s,d);page=page==='badges'?'growth':'home';break;case'summary':previewEvent='summary';break;case'summary-range':previewEvent=null;page='range';break;case'cancel':pending=s.hat==='none'?'headphones':s.hat;page='home';break;case'apply':if(category!=='소품'){toast('현재 기본 제공 디자인을 사용 중이에요.');return}if(!s.items.includes(pending)){toast('아직 잠긴 소품이에요. 미리보기만 가능해요.');return}s.hat=pending==='headphones'?'none':pending;session.checkpoint(s);toast('소품 선택을 저장했어요. 착용 이미지는 예시예요.');return;case'confirm':if(previewEvent)previewEvent=null;else completeEvent(s,d);page='home';break}render()});
 function fixture(view){enterDemo();player.reset();const driveViews={rain:{wiperState:'LOW'},tire:{tireWarning:true},yellow:{safetyWarnings:[{id:'washer',level:'yellow',label:'워셔액 부족'}]},red:{safetyWarnings:[{id:'brake',level:'red',label:'브레이크 경고'}]},hungry:{rangeRemainingKm:49},refuel:{rangeRemainingKm:620},cold:{outsideTempC:1},hot:{outsideTempC:33},night:{headlightOn:true}};markRefuel(view==='refuel');demoSpeedKmH=view in driveViews?48:0;s={...initial(),ackStage:3,maxDistanceKm:2180,hat:'cap',badges:['first','meal','grow'],items:['headphones','cap','scarf','bowl'],...(view==='sticker'?{weeklyStickers:5,rideDayCount:23}:{})};v={...baseline(),odometerKm:12180,gear:view in driveViews?'D':'P',rangeRemainingKm:view==='recovery'?620:420,...(driveViews[view]||{})};provider.set(v,false);v=provider.value;d=advance(s,null,v,{detect:false});page=['home','growth','badges','closet'].includes(view)?view:'home';pending='cap';category='소품';previewEvent=['recovery','summary','sticker'].includes(view)?view:null;render()}
 function runScene(i,{continuous=false}={}){
  enterDemo();demoSpeedKmH=[1,2,5].includes(i)?48:0;
@@ -147,5 +261,5 @@ if(['embedded','android'].some(key=>new URLSearchParams(location.search).has(key
 if(new URLSearchParams(location.search).has('android'))document.body.classList.add('android-app');
 render();
 // Web connector (live mode only). The 1 s tick re-renders only when the screen decision changes.
-const live=createLiveConnector({win:window,provider,isLive,setTimer:(fn,ms)=>setInterval(fn,ms),clearTimer:id=>clearInterval(id),onTick(){const next=derive(v,s);if(next.restricted!==d.restricted||next.parked!==d.parked||next.dangerous!==d.dangerous||next.range!==d.range||next.distance!==d.distance||next.distancePending!==d.distancePending){d=advance(s,d,v,{records:!session.active});if(!d.parked)previewEvent=null;render();}}});
+const live=createLiveConnector({win:window,provider,isLive,setTimer:(fn,ms)=>setInterval(fn,ms),clearTimer:id=>clearInterval(id),onTick(){const next=derive(v,s);if(next.restricted!==d.restricted||next.parked!==d.parked||next.dangerous!==d.dangerous||next.range!==d.range||next.distance!==d.distance||next.distancePending!==d.distancePending){d=advance(s,d,v,{records:!session.active});if(!d.parked)previewEvent=null;render(true);}}});
 if(liveCapable){live.start();v=provider.value;d=advance(s,d,v,{records:!session.active});render();}

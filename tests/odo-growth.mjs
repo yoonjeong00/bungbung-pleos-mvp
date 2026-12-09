@@ -168,9 +168,9 @@ const screen=()=>node('#screen-body').innerHTML,send=p=>windowListeners['bungbun
 const click=action=>node('#screen-body').listeners.click({target:{closest:()=>({dataset:{action},isConnected:true})}});
 await test('HMI: first meeting proceeds with no ODO; then "준비 중" until the first ODO; 0 km anchors',()=>{
  send(pk('uxRestricted',false));send(pk('gear','P'));assert.match(screen(),/우리의 첫 드라이브/,'first meeting with no ODO');
- node('#pet-name').value='토토';click('welcome-start');assert.match(screen(),/함께 달린 거리<b>준비 중/);assert.match(screen(),/다음 성장까지 준비 중/);
+ node('#pet-name').value='토토';click('welcome-start');assert.match(screen(),/class="room-level-detail">함께 준비 중/);assert.match(screen(),/다음 성장 거리 준비 중/);
  assert.match(window.__bungbungGrowthNote,/첫 ODO 기다리는 중/);
- send(pk('odometerKm',0));assert.match(screen(),/함께 달린 거리<b>0 km/);
+ send(pk('odometerKm',0));assert.match(screen(),/class="room-level-detail">함께 0 km/);
  assert.equal(JSON.parse(storage.get('bungbung-v1')).realBaseOdo,0);assert.match(window.__bungbungGrowthNote,/성장 출발점 0 km · 함께 0 km/);
 });
 await test('HMI: real range 0 km is shown and hunger stays off; hidden after 15 s by the timer',()=>{

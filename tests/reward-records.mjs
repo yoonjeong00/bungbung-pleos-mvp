@@ -93,7 +93,7 @@ await test('10. Stickers wait while driving and show on P; several weeks → one
  d=advance(s,d,car({gear:'P',odometerKm:10020}));assert.equal(takeEvent(s,d),'sticker');assert.equal(stickerCount(s),2);
  completeEvent(s,d);assert.equal(stickerCount(s),0);assert.equal(s.weeklyStickers,2,'total kept');
  const q={...met(),queuedEvents:['sticker','growth','sticker'],activeEvent:'sticker'};
- assert.deepEqual(L(q).queuedEvents,['growth','sticker','sticker'],'load keeps waiting stickers (others de-duplicated)');
+ assert.deepEqual(L(q).queuedEvents,['sticker','growth','sticker'],'load keeps waiting stickers in order (others de-duplicated)');
  const one={...met(),queuedEvents:[]};enqueue(one,'growth');enqueue(one,'growth');assert.deepEqual(one.queuedEvents,['growth'],'other events still once');
 });
 

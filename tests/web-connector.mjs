@@ -176,10 +176,10 @@ await test('HMI live: not restricted + no gear → not the parked screen',()=>{
  send(pk('uxRestricted',false));assert.match(screen(),/drive-app/);assert.doesNotMatch(screen(),/잠시 쉬어가요/);
 });
 await test('HMI live: not restricted + P → parked screen; a 45,000 km ODO anchors with 0 km earned',()=>{
- send(pk('gear','P'));assert.match(screen(),/잠시 쉬어가요/);assert.match(screen(),/함께 달린 거리<b>준비 중/);
+ send(pk('gear','P'));assert.match(screen(),/잠시 쉬어가요/);assert.match(screen(),/class="room-level-detail">함께 준비 중/);
  send(pk('odometerKm',45000));const s=JSON.parse(storage.get('bungbung-v1'));
  assert.equal(s.ackStage,1);assert.equal(s.maxDistanceKm,0);assert.equal(s.realBaseOdo,45000);assert.equal(s.realCarryKm,0);
- assert.match(screen(),/함께 달린 거리<b>0 km/);
+ assert.match(screen(),/class="room-level-detail">함께 0 km/);
 });
 await test('HMI live: saved data has no real values',()=>{
  const s=JSON.parse(storage.get('bungbung-v1'));assert.deepEqual(s.vehicleSnapshot,JSON.parse(savedBefore).vehicleSnapshot);
@@ -208,6 +208,27 @@ await test('Modes: browser is mock mode (saved values, mock label); ?record=1 an
   assert.match(node('.mock-label').textContent,/모의 데이터/,key);
   assert.equal(windowListeners['bungbung-vehicle'],undefined,`${key}: does not listen for real packets`);
  }
+});
+await test('HMI live: same-drive sticker uses baby art until one child growth confirmation',async()=>{
+ clock=Date.UTC(2026,11,6,15,5);
+ storage.set('bungbung-v1',JSON.stringify({...saved,ackStage:1,pendingGrowthStage:1,
+  realBaseOdo:45000,realCarryKm:0,maxDistanceKm:299,metAt:clock-86400000,
+  queuedEvents:[],activeEvent:null}));
+ globalThis.location={search:'?android=1'};
+ globalThis.setInterval=()=>0;
+ await import('../dist/js/hmi-app.js?same-ride');
+ globalThis.setInterval=realSetInterval;
+ send(pk('uxRestricted',true));send(pk('gear','D'));
+ send(pk('odometerKm',45299));send(pk('odometerKm',45300));
+ assert.doesNotMatch(screen(),/이번 주도 같이 출발|어린이 토토로 성장/);
+ send(pk('gear','P'));send(pk('uxRestricted',false));
+ const click=()=>node('#screen-body').listeners.click({target:{closest:()=>({dataset:{action:'confirm'}})}});
+ assert.match(screen(),/이번 주도 같이 출발/);
+ assert.match(screen(),/data-art="stage1"/);
+ assert.doesNotMatch(screen(),/data-art="stage2"/);
+ click();assert.match(screen(),/어린이 토토로 성장/);
+ click();assert.match(screen(),/Lv.2 어린이/);
+ assert.equal(JSON.parse(storage.get('bungbung-v1')).weeklyStickers,1);
 });
 Date.now=realNow;
 console.log(`${checks} web connector checks passed (modes, screen decision, 15/45 s expiry, ODO anchor, saving)`);
