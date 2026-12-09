@@ -12,10 +12,17 @@ import androidx.webkit.WebViewClientCompat;
 public class MainActivity extends Activity {
  private WebView web;
  private VehicleDistanceBridge distanceBridge;
- private JSONObject latestVehiclePacket;
- private void sendVehiclePacket(){
-  if(!pageReady||web==null||latestVehiclePacket==null)return;
-  web.evaluateJavascript("window.__bungbungVehicle="+latestVehiclePacket.toString()+";window.dispatchEvent(new CustomEvent('bungbung-vehicle',{detail:window.__bungbungVehicle}));",null);
+ private VehicleUxBridge uxBridge;
+ private String launchUrl;
+ private final VehiclePacketStore vehiclePackets = new VehiclePacketStore();
+ private void acceptVehiclePacket(JSONObject packet){
+  String item=vehiclePackets.remember(packet);
+  if(item!=null)sendVehiclePackets(item);
+ }
+ private void sendVehiclePackets(String changedItem){
+  if(!pageReady||web==null)return;
+  String script=vehiclePackets.javascript(changedItem,launchUrl);
+  if(script!=null)web.evaluateJavascript(script,null);
  }
  private boolean pageReady=false;
  private boolean resumedForMotion=false;
@@ -76,27 +83,33 @@ public class MainActivity extends Activity {
   web.getSettings().setAllowContentAccess(false);
   final boolean showQaUi = BuildConfig.DEBUG && getIntent().getBooleanExtra("show_qa_ui", false);
   // Dispatch vehicle and lifecycle events only to the exact page selected for this launch.
-  final String launchUrl = "https://appassets.androidplatform.net/assets/index.html?android=1"
+  launchUrl = "https://appassets.androidplatform.net/assets/index.html?android=1"
     + (showQaUi ? "&qa=1" : "");
   web.setWebViewClient(new WebViewClientCompat(){
    @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){pageReady=false;}
    @Override public void onPageFinished(WebView view,String url){
-    if(launchUrl.equals(url)){pageReady=true;
+    if(view==web&&launchUrl.equals(url)&&launchUrl.equals(view.getUrl())){pageReady=true;
      publishMotionForeground();
      if(BuildConfig.DEBUG){
       web.evaluateJavascript("document.body.classList.toggle('render-compat',"+softwareRendering+");var badge=document.getElementById('render-build')||document.createElement('span');badge.id='render-build';badge.textContent='UI r5 · "+BuildConfig.BUILD_REVISION+" · SDK · "+(softwareRendering?"호환 렌더링":"기본 렌더링")+"';document.querySelector('.app-demo-bar').appendChild(badge);",null);
      }
-     sendVehiclePacket();
+     sendVehiclePackets(null);
      deliverSimulation();}
    }
    @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) { return loader.shouldInterceptRequest(request.getUrl()); }
    @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return !"appassets.androidplatform.net".equals(request.getUrl().getHost()); }
   });
-  distanceBridge=new VehicleDistanceBridge(this,packet->{latestVehiclePacket=packet;sendVehiclePacket();});
+  distanceBridge=new VehicleDistanceBridge(this,this::acceptVehiclePacket);
+  // Optional AAOS library. Report restrictions without ever changing them.
+  if(android.os.Build.VERSION.SDK_INT>=29&&getPackageManager().hasSystemFeature(
+      android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)){
+   try{uxBridge=new VehicleUxBridge(this,this::acceptVehiclePacket);}
+   catch(LinkageError e){android.util.Log.w("BungbungUx","Optional AAOS library unavailable",e);}
+  }
   setContentView(web);
   web.loadUrl(launchUrl);
  }
- @Override protected void onStart(){super.onStart();if(distanceBridge!=null)distanceBridge.start();}
- @Override protected void onStop(){if(distanceBridge!=null)distanceBridge.stop();super.onStop();}
- @Override protected void onDestroy(){if(web!=null)web.destroy();super.onDestroy();}
+ @Override protected void onStart(){super.onStart();if(uxBridge!=null)uxBridge.start();if(distanceBridge!=null)distanceBridge.start();}
+ @Override protected void onStop(){if(uxBridge!=null)uxBridge.stop();if(distanceBridge!=null)distanceBridge.stop();super.onStop();}
+ @Override protected void onDestroy(){pageReady=false;if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }
