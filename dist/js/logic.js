@@ -1,5 +1,5 @@
-import {cleanPetName} from './onboarding.js?v=20261209-r7';
-import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261209-r7';
+import {cleanPetName} from './onboarding.js?v=20261216-integration';
+import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261216-integration';
 // TEAM 2: pure state and persistence boundary. Demo thresholds, not diagnostic rules.
 export const stages=[{name:'알',km:0},{name:'아기',km:0},{name:'어린이',km:300},{name:'청소년',km:2000},{name:'어른',km:6000}];
 // Highest stage number comes from the list length (0 = 알 ... 4 = 어른). Keep only stages in `stages`.
@@ -118,7 +118,13 @@ export function load(){
   const stageReachedAt=Object.fromEntries(Object.entries(r.stageReachedAt&&typeof r.stageReachedAt==='object'&&!Array.isArray(r.stageReachedAt)?r.stageReachedAt:{}).filter(([k,at])=>/^[1-9]$/.test(k)&&+k<=Math.min(MAX_STAGE,reached)&&validTime(at)));
   // Queue: one entry per type, except stickers (one per week not shown yet, so the card can say "스티커 n장").
   const queued=Array.isArray(r.queuedEvents)?r.queuedEvents.filter(x=>eventTypes.includes(x)):[];
-  const queuedEvents=[...new Set(queued.filter(x=>x!=='sticker'&&x!==activeEvent&&(x!=='badge'||newBadges.length))),...queued.filter(x=>x==='sticker').slice(0,60)];
+  // Preserve presentation order when the app closes before returning to Park.
+  const ordinary=new Set();let pendingStickers=0;
+  const queuedEvents=queued.filter(x=>{
+   if(x==='sticker')return pendingStickers++<60;
+   if(x===activeEvent||ordinary.has(x)||(x==='badge'&&!newBadges.length))return false;
+   ordinary.add(x);return true;
+  });
   if(newBadges.length&&activeEvent!=='badge'&&!queuedEvents.includes('badge'))queuedEvents.push('badge');
   return {...s,
    petName:cleanPetName(r.petName),

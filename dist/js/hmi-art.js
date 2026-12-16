@@ -43,7 +43,7 @@ export const crops=Object.freeze({
  map:['driving',536,233,533,410],
 });
 const escapeAttr=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-import {TEMP_THRESHOLDS} from './vehicle.js?v=20261209-r7';
+import {TEMP_THRESHOLDS} from './vehicle.js?v=20261216-integration';
 // Characters and accessories use transparent cutouts (hmi-assets/cutouts/); room scenes keep their backgrounds.
 export const cutoutNames=Object.freeze(['rain','stage1','stage2','stage3','stage4','logo','headphones','cap','scarf','flower','star','knit','bowl']);
 const sceneNames=new Set(['wardrobe','recovery','summary']);

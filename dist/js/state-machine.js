@@ -1,5 +1,5 @@
-import {derive,readValue,signalValid,validOdo,ODO_JUMP_LIMIT_KM,kstDay,kstWeekStart,dayNumber,DAY_BADGES,DISTANCE_BADGES,ANNOUNCED_BADGES,BADGE_ITEMS} from './logic.js?v=20261209-r7';
-import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261209-r7';
+import {derive,readValue,signalValid,validOdo,ODO_JUMP_LIMIT_KM,kstDay,kstWeekStart,dayNumber,DAY_BADGES,DISTANCE_BADGES,ANNOUNCED_BADGES,BADGE_ITEMS} from './logic.js?v=20261216-integration';
+import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261216-integration';
 // Spec 13.1 (2026-11-25): real vehicle values are never saved. The saved snapshot is the previous snapshot
 // with only the mock items overwritten; `origin` itself is never saved, so the format stays the same.
 function snapshotForSave(previous,vehicle){
@@ -135,7 +135,10 @@ export function advance(s,previous,vehicle,{detect=true,now=Date.now(),records=t
 export function takeEvent(s,d){
  if(!d.parked)return null;
  if(s.activeEvent)return s.activeEvent;
- s.activeEvent=s.queuedEvents.shift()||null;
+ // Keep any already-visible card. A waiting badge must not reveal a new stage
+ // before the sticker and growth that belong to the just-completed drive.
+ const milestone=s.queuedEvents[0]==='badge'?s.queuedEvents.findIndex(x=>x==='sticker'||x==='growth'):-1;
+ s.activeEvent=s.queuedEvents.splice(Math.max(0,milestone),1)[0]||null;
  if(s.activeEvent)s.activeEventData={stage:s.activeEvent==='growth'?Math.max(d.stage,s.pendingGrowthStage||1):d.stage,refuel:s.refuelDetails?{...s.refuelDetails}:null};
  return s.activeEvent;
 }

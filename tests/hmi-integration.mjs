@@ -12,7 +12,7 @@ class Element {
 }
 const nodes=new Map();
 const node=key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key);};
-const previews=['home','growth','badges','closet','recovery','summary','rain','hungry','tire','yellow','red','refuel','cold','hot','night'].map(view=>Object.assign(new Element(),{dataset:{preview:view}}));
+const previews=['home','growth','badges','closet','recovery','summary','sticker','rain','hungry','tire','yellow','red','refuel','cold','hot','night'].map(view=>Object.assign(new Element(),{dataset:{preview:view}}));
 const documentListeners={};const windowListeners={};
 globalThis.document={hidden:false,body:node('body'),querySelector:node,querySelectorAll(selector){if(selector==='[data-preview]')return previews;if(selector==='.room-stage .bubble')return [...node('.room-stage').children];return [];},createElement:()=>new Element(),addEventListener:(type,fn)=>documentListeners[type]=fn};
 globalThis.window={addEventListener:(type,fn)=>windowListeners[type]=fn};
@@ -26,7 +26,36 @@ globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.
 await import('../dist/js/hmi-app.js');
 assert.ok(node('body').classes.has('embedded'),'Android query hides the external frame');
 assert.match(node('#screen-body').innerHTML,/25 km/,'first render preserves saved distance');
+const markup=()=>node('#screen-body').innerHTML;
+const pageClick=page=>node('#screen-body').listeners.click({target:{closest:()=>({dataset:{page}})}});
+const growthCards=()=>[...markup().matchAll(/<button data-stage="(\d)"[\s\S]*?<\/button>/g)].map(m=>m[0]);
+assert.match(markup(),/class="room-stage"[\s\S]*?<\/button><\/div>\s*<div class="room-level surface">/,'room closes before the level row');
+assert.match(markup(),/data-action="summary">[\s\S]*?parked-ui\/route\.png/);
+assert.match(markup(),/data-page="closet">[\s\S]*?parked-ui\/closet\.png/);
+assert.match(markup(),/선택한 소품: 머플러/);
+assert.doesNotMatch(markup(),/class="room-distance"/,'distance does not overlay the artwork');
+assert.match(markup(),/class="room-level-detail">함께 25 km · 다음 성장까지 275 km/);
+node('#screen-body').listeners.click({target:{closest:()=>({dataset:{action:'summary'}})}});
+assert.match(markup(),/data-action="summary-range"/,'range stays reachable under Today’s Drive');
+node('#screen-body').listeners.click({target:{closest:()=>({dataset:{action:'summary-range'}})}});
+assert.match(markup(),/class="page-content metric-detail"/);
+pageClick('home');
+
+pageClick('growth');
+assert.equal(growthCards().length,4);
+assert.match(growthCards()[0],/data-art="stage1"/);
+for(const card of growthCards().slice(1)){
+ assert.match(card,/parked-ui\/lock\.png/);
+ assert.doesNotMatch(card,/data-art="stage|cutouts\/stage/);
+}
+pageClick('home');
 const before=storage.get('bungbung-v1');
+previews.find(x=>x.dataset.preview==='sticker').onclick();
+assert.match(markup(),/이번 주도 같이 출발/);
+assert.match(markup(),/지금까지 모은 스티커 5장/);
+assert.equal(storage.get('bungbung-v1'),before,'sticker preview is not a recorded ride');
+node('#demo-return').onclick();
+
 previews.find(x=>x.dataset.preview==='recovery').onclick();
 assert.match(node('#screen-body').innerHTML,/냠냠/);
 assert.equal(storage.get('bungbung-v1'),before,'preview must not write fixture rewards');
@@ -51,6 +80,10 @@ assert.match(node('#screen-body').innerHTML,/성장 단계: 아기/,'unacknowled
 assert.doesNotMatch(node('#screen-body').innerHTML,/성장 단계: 어린이/);
 manual({gear:'P',odometerKm:'10300'});assert.match(node('#screen-body').innerHTML,/어린이 토토로 성장/,'growth resumes in P');
 click('confirm');click('pet');assert.equal(node('.room-stage').children.length,1);
+pageClick('growth');
+assert.match(growthCards()[1],/data-art="stage2"/,'child art appears only after acknowledging growth');
+for(const card of growthCards().slice(2))assert.match(card,/parked-ui\/lock\.png/);
+pageClick('home');
 document.hidden=true;documentListeners.visibilitychange();assert.equal(node('.room-stage').children.length,0,'background transition cancels touch presentation');
 document.hidden=false;documentListeners.visibilitychange();click('pet');manual({gear:'D'});assert.equal(node('.room-stage').children.length,0,'leaving P cancels touch');
 manual({uxRestricted:'null'});assert.match(node('#screen-body').innerHTML,/차량 상태를 확인/,'missing restriction signal fails closed');
@@ -63,7 +96,8 @@ previews.find(x=>x.dataset.preview==='closet').onclick();
 const screenBefore=node('#screen-body').innerHTML;
 node('#screen-body').listeners.click({target:{closest:()=>({dataset:{item:'scarf'}})}});
 assert.equal(node('#screen-body').innerHTML,screenBefore,'item selection preserves screen root');
-assert.match(node('.fitting-art').innerHTML,/data-art="scarf"/);
+assert.match(screenBefore,/class="fitting-art">[^<]*<img[^>]+data-art="stage3"[^>]*><\/div><div class="fitting-caption"><b>토토 기본 모습<\/b>/);
+assert.equal(node('.fitting-art').innerHTML,'','selecting an accessory must not change the base portrait');
 assert.match(node('.fitting-name').textContent,/머플러/);
 click('apply');assert.equal(node('#screen-body').innerHTML,screenBefore,'apply preserves screen root');
 node('#demo-return').onclick();
