@@ -2,13 +2,13 @@
 // distance milestones (1,000·3,000·4,000·5,000·10,000 km), weather (hot · rain · night) — and the parked "새 배지" card.
 // Allowed lists, old saves, demo never records, real car counts real ODO growth only, every badge is drawn.
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {initial,load,save,dayNumber,DAY_BADGES,DISTANCE_BADGES,ANNOUNCED_BADGES,BADGE_ITEMS} from '../dist/js/logic.js';
 import {advance,takeEvent,completeEvent} from '../dist/js/state-machine.js';
 import {VehicleProvider,baseline} from '../dist/js/vehicle.js';
 import {createLiveConnector} from '../dist/js/vehicle-live.js';
 import {DemoSession} from '../dist/js/demo-session.js';
-import {badgeArt,crops,BADGE_FRAME} from '../dist/js/hmi-art.js';
+import {badgeArt,crops,BADGE_FRAME,NEW_BADGE_ART,isBadgeArtReview} from '../dist/js/hmi-art.js';
 let checks=0;const test=async(name,fn)=>{await fn();checks++;console.log('PASS',name)};
 const H=h=>h*3600000,DAY=H(24);
 const at=(y,mo,d,h=8,mi=0)=>Date.UTC(y,mo-1,d,h,mi)-H(9); // given in Korean time
@@ -147,22 +147,59 @@ const screen=()=>node('#screen-body').innerHTML;
 const press=dataset=>node('#screen-body').listeners.click({target:{closest:()=>({dataset,isConnected:true})}});
 const dist=src=>new URL('../dist/'+src,import.meta.url);
 
-await test('Every badge is drawn: its picture from crops, otherwise the frame with live text; all files exist',async()=>{
- assert.ok(existsSync(dist(BADGE_FRAME)),'frame picture exists');
+await test('All 15 badges have art assets; the nine new files use true-alpha PNG headers',()=>{
+ assert.ok(existsSync(dist(BADGE_FRAME)),'generic fallback remains in the package');
+ assert.equal(NEW_BADGE_ART.length,9);
  for(const id of ALL){
-  const html=badgeArt(id);const src=html.match(/src="([^"]+)"/)[1];assert.ok(existsSync(dist(src)),id+': '+src);
-  if(crops['badge-'+id])assert.match(html,new RegExp(`badge-${id}\\.webp`),id+' uses its picture');
-  else{assert.ok(src===BADGE_FRAME,id+' uses the frame');assert.match(html,/<b>[^<]+<\/b>/,id+' has text on the frame')}
+  const src=badgeArt(id).match(/src="([^"]+)"/)[1];
+  assert.ok(existsSync(dist(src)),id+': '+src);
+  if(crops['badge-'+id])assert.match(src,/\.webp$/);
+  else{
+   assert.equal(src,`hmi-assets/badges/badge-${id}.png`);
+   const img=readFileSync(dist(src));
+   assert.equal(img.readUInt32BE(16),432);assert.equal(img.readUInt32BE(20),432);assert.equal(img[25],6);
+  }
  }
- assert.match(badgeArt('days365'),/<b>365<\/b><small>일<\/small>/);assert.match(badgeArt('km1000'),/<b>1,000<\/b><small>km<\/small>/);assert.match(badgeArt('hot'),/<b>30°<\/b>/);
  assert.throws(()=>badgeArt('bogus'));
- // Badge book: 15 cards, each with a drawn picture; no "준비 중".
+});
+await test('Normal mode: unearned pictures are absent from the growth strip, badge grid and selected detail',async()=>{
  clock=at(2026,12,9,8);storage.set('bungbung-v1',JSON.stringify({...met(),badges:['first','km1000'],badgeEarnedAt:{km1000:at(2026,12,5)},vehicleSnapshot:baseline()}));
- await import('../dist/js/hmi-app.js?badges-book');press({page:'growth'});press({badge:'km1000'});
+ await import('../dist/js/hmi-app.js?badges-book');press({page:'growth'});
+ assert.doesNotMatch(screen(),/badge-meal\.webp|badge-grow\.webp/);
+ press({badge:'km1000'});
  const html=screen();const cards=html.match(/<button data-badge="[^"]+" class="badge-card[\s\S]*?<\/button>/g);
- assert.equal(cards.length,15);for(const c of cards){const src=c.match(/src="([^"]+)"/)[1];assert.ok(existsSync(dist(src)),src)}
- assert.match(html,/획득한 배지 <b>2 \/ 15<\/b>/);assert.doesNotMatch(html,/준비 중/);
+ assert.equal(cards.length,15);
+ for(const c of cards){
+  const id=c.match(/data-badge="([^"]+)"/)[1];
+  if(['first','km1000'].includes(id)) assert.match(c,/src="[^"]+badge-/);
+  else{assert.doesNotMatch(c,/src=/);assert.match(c,/badge-goal/);}
+ }
+ assert.match(html,/획득한 배지 <b>2 \/ 15<\/b>/);
  assert.match(html,new RegExp('획득 완료 · '+new Date(at(2026,12,5)).toLocaleDateString('ko-KR').replace(/\./g,'\\.')));
+ press({badge:'night'});assert.match(screen(),/주행 중 전조등 켜기/);
+ assert.doesNotMatch(screen(),/badge-night\.png/);
+});
+await test('Native QA explicitly shows every picture without changing award state or persistence',async()=>{
+ const origin='https://appassets.androidplatform.net';
+ assert.equal(isBadgeArtReview({origin,search:'?android=1'}),false);
+ assert.equal(isBadgeArtReview({origin:'https://example.org',search:'?android=1&qa=1'}),false);
+ assert.equal(isBadgeArtReview({origin,search:'?android=1&qa=1&record=1'}),false);
+ const prev=globalThis.location,timer=globalThis.setInterval,Img=globalThis.Image;
+ globalThis.location={origin,search:'?android=1&qa=1'};
+ globalThis.setInterval=()=>0;globalThis.Image=class{decode(){return Promise.resolve()}};
+ try{
+  const real={...met(),badges:['first'],newBadges:[],queuedEvents:[],vehicleSnapshot:baseline()};
+  storage.set('bungbung-v1',JSON.stringify(real));
+  await import('../dist/js/hmi-app.js?native-badges-review');
+  const before=storage.get('bungbung-v1');
+  previewButtons.find(b=>b.dataset.preview==='badges').onclick();press({badge:'night'});
+  const html=screen();
+  assert.match(html,/검수용 · 미획득 배지 그림 표시/);
+  assert.match(html,/획득한 배지 <b>6 \/ 15<\/b>/);
+  assert.match(html,/아직 잠겨 있어요/);
+  for(const id of ALL)assert.match(html,new RegExp('badge-'+id+'\\.(?:webp|png)'));
+  assert.equal(storage.get('bungbung-v1'),before);
+ }finally{globalThis.location=prev;globalThis.setInterval=timer;globalThis.Image=Img}
 });
 await test('New-badge card on the parked screen: up to 3 rows with rewards, the rest by count; confirm clears it and saves',async()=>{
  clock=at(2026,12,9,8);

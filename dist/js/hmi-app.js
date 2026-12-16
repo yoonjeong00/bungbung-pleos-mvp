@@ -1,15 +1,15 @@
-import {installRecording} from './recording.js?v=20261216-integration';
-import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261216-integration';
-import {DemoSession} from './demo-session.js?v=20261216-integration';
-import {PresentationController} from './presentation.js?v=20261216-integration';
-import {art as artwork,badgeArt} from './hmi-art.js?v=20261216-integration';
-import {icon} from './hmi-icons.js?v=20261216-integration';
-import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261216-integration';
-import {derive,initial,load,save,stages,readValue,signalValid,DAY_BADGES,DISTANCE_BADGES,BADGE_ITEMS} from './logic.js?v=20261216-integration';
-import {advance,takeEvent,completeEvent,enqueue,stickerCount} from './state-machine.js?v=20261216-integration';
-import {createLiveConnector} from './vehicle-live.js?v=20261216-integration';
-import {canPlayChildMotion,canPlayHatchMotion,ChildGrowthPlayback} from './growth-event-motion.js?v=20261216-integration';
-import {CHILD_GROWTH_ART,HATCH_ART,childGrowthScene,hatchMotionScene} from './growth-motion-art.js?v=20261216-integration';
+import {installRecording} from './recording.js?v=20261216-badges';
+import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261216-badges';
+import {DemoSession} from './demo-session.js?v=20261216-badges';
+import {PresentationController} from './presentation.js?v=20261216-badges';
+import {art as artwork,badgeArt,isBadgeArtReview} from './hmi-art.js?v=20261216-badges';
+import {icon} from './hmi-icons.js?v=20261216-badges';
+import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261216-badges';
+import {derive,initial,load,save,stages,readValue,signalValid,DAY_BADGES,DISTANCE_BADGES,BADGE_ITEMS} from './logic.js?v=20261216-badges';
+import {advance,takeEvent,completeEvent,enqueue,stickerCount} from './state-machine.js?v=20261216-badges';
+import {createLiveConnector} from './vehicle-live.js?v=20261216-badges';
+import {canPlayChildMotion,canPlayHatchMotion,ChildGrowthPlayback} from './growth-event-motion.js?v=20261216-badges';
+import {CHILD_GROWTH_ART,HATCH_ART,childGrowthScene,hatchMotionScene} from './growth-motion-art.js?v=20261216-badges';
 const art=(n,c='')=>artwork(n,`art ${c}`),$=s=>document.querySelector(s),fmt=n=>n===null?'—':Math.round(n).toLocaleString('ko-KR');
 let adbSimulation=false;
 const recordingMode=new URLSearchParams(location.search).get('record')==='1';
@@ -36,6 +36,20 @@ const badges=[['first','첫 드라이브','토토와 첫 주행을 함께했어�
  ['cold','추운 날 드라이브',`${TEMP_THRESHOLDS.coldMaxC}° 이하 추운 날에 함께 달렸어요`],['hot','더운 날 드라이브',`${TEMP_THRESHOLDS.hotMinC}° 이상 더운 날에 함께 달렸어요`],['rain','비 오는 날','와이퍼를 켠 날 함께 달렸어요'],['night','밤 드라이브','전조등을 켠 밤에 함께 달렸어요']
 ].map(([id,name,text])=>[id,name,BADGE_ITEMS[id]?`${text} · ${rewardName[BADGE_ITEMS[id]]}`:text]);
 const bart=(id,c='')=>badgeArt(id,`art ${c}`);
+const showAllBadgeArt=isBadgeArtReview(location); // Native ?qa=1 is only emitted by the debug build.
+const canSeeBadgeArt=id=>s.badges.includes(id)||showAllBadgeArt;
+const badgeGoal=Object.freeze({
+ first:'토토와 첫 주행하기',
+ meal:`주행 가능 거리 ${FUEL_THRESHOLDS.lowFuelKm}km 미만에서 ${FUEL_THRESHOLDS.refuelJumpKm}km 이상 늘리기 (시연)`,
+ grow:`${fmt(stages[2].km)}km 달리고 첫 성장 확인하기`,
+ ...Object.fromEntries(DAY_BADGES.map(([n,id])=>[id,`처음 만난 날부터 ${n}일 함께하기`])),
+ ...Object.fromEntries(DISTANCE_BADGES.map(([km,id])=>[id,`함께 ${fmt(km)}km 달리기`])),
+ cold:`외기온 ${TEMP_THRESHOLDS.coldMaxC}°C 이하에서 달리기`,
+ hot:`외기온 ${TEMP_THRESHOLDS.hotMinC}°C 이상에서 달리기`,
+ rain:'주행 중 와이퍼 켜기',
+ night:'주행 중 전조등 켜기'
+});
+const badgeLock=()=>`<span class="badge-placeholder" aria-hidden="true">${icon('lock','badge-placeholder-icon')}</span>`;
 const growthNative=liveCapable&&location.origin==='https://appassets.androidplatform.net';
 const growthReduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -159,11 +173,21 @@ function growth(){
   const level=i+1,locked=level>stageNow;
   return `<button data-stage="${level}" class="growth-card surface ${level===stageNow?'current':locked?'future':''}" aria-label="${stage.name}${locked?' · 잠김':''}"><span class="stage-visual">${locked?parkedIcon('lock','stage-lock'):art('stage'+level,'stage-art')}</span><h2>0${level} ${stage.name}</h2><p>${i?fmt(stage.km)+' km':'첫 만남'}</p>${!locked&&stageDate(level)?`<small class="stage-date">${stageDate(level)}</small>`:''}</button>`;
  }).join('');
- return `${heading('함께 자라는 토토',`함께 달린 거리 ${distanceText()}${metText()?' · '+metText():''}`)}<div class="page-content growth-layout"><div class="growth-cards">${cards}</div><div class="growth-progress surface">${d.next?`다음 성장까지 ${d.distancePending?'준비 중':remaining()+' km'}`:'토토가 어른이 되었어요'}${bar()}</div><div class="badge-strip">${badges.slice(0,3).map(([id,name])=>{const owned=s.badges.includes(id);return `<button data-badge="${id}" class="${owned?'':'badge-locked'}" aria-label="${name}${owned?'':' · 잠김'}">${bart(id)}${name}${owned?'':icon('lock','lock')}</button>`}).join('')}</div></div>${tabs()}`;
+ return `${heading('함께 자라는 토토',`함께 달린 거리 ${distanceText()}${metText()?' · '+metText():''}`)}<div class="page-content growth-layout"><div class="growth-cards">${cards}</div><div class="growth-progress surface">${d.next?`다음 성장까지 ${d.distancePending?'준비 중':remaining()+' km'}`:'토토가 어른이 되었어요'}${bar()}</div><div class="badge-strip">${badges.slice(0,3).map(([id,name])=>{const owned=s.badges.includes(id);return `<button data-badge="${id}" class="${owned?'':'badge-locked'}" aria-label="${name}${owned?'':' · 잠김'}">${canSeeBadgeArt(id)?bart(id):badgeLock()}${name}</button>`}).join('')}</div></div>${tabs()}`;
 }
 // Earned date (badgeEarnedAt, saved since the badge was given). Older saves may not have one.
 const earnedDate=id=>{const at=s.badgeEarnedAt?.[id];return Number.isFinite(at)&&at>0?new Date(at).toLocaleDateString('ko-KR'):''};
-function badgePage(){const b=badges.find(x=>x[0]===selectedBadge),owned=s.badges.includes(b[0]);return `${heading('배지 도감','함께 만든 작은 기록',true,`<span class="count">획득한 배지 <b>${s.badges.filter(id=>badges.some(([b])=>b===id)).length} / ${badges.length}</b></span>`)}<div class="page-content badge-layout"><div class="badge-grid">${badges.map(([id,name])=>`<button data-badge="${id}" class="badge-card surface ${id===selectedBadge?'selected':''}">${bart(id)}<span>${name}</span>${s.badges.includes(id)?'':icon('lock','lock')}</button>`).join('')}</div><div class="badge-detail surface">${bart(b[0])}<h2>${b[1]}</h2><p>${b[2]}</p><span class="status-pill ${owned?'':'preview'}">${icon(owned?'check':'lock')}${owned?'획득 완료'+(earnedDate(b[0])?' · '+earnedDate(b[0]):''):'아직 잠겨 있어요'}</span>${art('stage'+visibleStage(),'detail-pet')}</div></div>${tabs()}`}
+function badgePage(){
+ const b=badges.find(x=>x[0]===selectedBadge),owned=s.badges.includes(b[0]);
+ const subtitle=showAllBadgeArt?'검수용 · 미획득 배지 그림 표시':'함께 만든 작은 기록';
+ const total=s.badges.filter(id=>badges.some(([b])=>b===id)).length;
+ const cards=badges.map(([id,name])=>{
+  const has=s.badges.includes(id),show=canSeeBadgeArt(id),selected=id===selectedBadge;
+  return `<button data-badge="${id}" class="badge-card surface ${selected?'selected':''}" aria-pressed="${selected}" aria-label="${name}${has?' · 획득 완료':' · 미획득 · '+badgeGoal[id]}">${show?bart(id):badgeLock()}<span>${name}</span>${show&&!has?icon('lock','lock'):''}${show?'':`<small class="badge-goal">${badgeGoal[id]}</small>`}</button>`;
+ }).join('');
+ const detail=canSeeBadgeArt(b[0])?bart(b[0]):badgeLock();
+ return `${heading('배지 도감',subtitle,true,`<span class="count">획득한 배지 <b>${total} / ${badges.length}</b></span>`)}<div class="page-content badge-layout"><div class="badge-grid">${cards}</div><div class="badge-detail surface">${detail}<h2>${b[1]}</h2><p>${owned?b[2]:badgeGoal[b[0]]}</p><span class="status-pill ${owned?'':'preview'}">${icon(owned?'check':'lock')}${owned?'획득 완료'+(earnedDate(b[0])?' · '+earnedDate(b[0]):''):'아직 잠겨 있어요'}</span>${art('stage'+visibleStage(),'detail-pet')}</div></div>${tabs()}`;
+}
 function updateItemSelection(){
  const owned=s.items.includes(pending),item=items.find(([id])=>id===pending);
  $('.fitting-name').textContent=`${owned?'선택한 소품':'잠긴 소품'} · ${item[1]}`;

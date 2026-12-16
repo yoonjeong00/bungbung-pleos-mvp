@@ -43,7 +43,7 @@ export const crops=Object.freeze({
  map:['driving',536,233,533,410],
 });
 const escapeAttr=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-import {TEMP_THRESHOLDS} from './vehicle.js?v=20261216-integration';
+import {TEMP_THRESHOLDS} from './vehicle.js?v=20261216-badges';
 // Characters and accessories use transparent cutouts (hmi-assets/cutouts/); room scenes keep their backgrounds.
 export const cutoutNames=Object.freeze(['rain','stage1','stage2','stage3','stage4','logo','headphones','cap','scarf','flower','star','knit','bowl']);
 const sceneNames=new Set(['wardrobe','recovery','summary']);
@@ -55,6 +55,13 @@ export function art(name,className='',label=''){
 }
 // Badge artwork (rewards-3): the extracted picture when crops has one; otherwise one transparent frame
 // (cutouts/badge-frame.webp, a simple placeholder that design can replace) with the milestone as live text.
+// Original transparent PNGs, separate from legacy screenshot crops.
+export const NEW_BADGE_ART=Object.freeze(['days100','days365','km1000','km3000','km4000','km5000','hot','rain','night']);
+export function isBadgeArtReview(url){
+ const mode=new URLSearchParams(url.search);
+ return url.origin==='https://appassets.androidplatform.net'&&mode.get('android')==='1'
+   &&mode.get('qa')==='1'&&mode.get('record')!=='1'&&!mode.has('mock');
+}
 export const BADGE_FRAME='hmi-assets/cutouts/badge-frame.webp';
 export function badgeFace(id){
  let m;
@@ -63,6 +70,9 @@ export function badgeFace(id){
  return ({hot:[`${TEMP_THRESHOLDS.hotMinC}°`,'이상'],rain:['비',''],night:['밤','']})[id]||null;
 }
 export function badgeArt(id,className='',label=''){
+ if(NEW_BADGE_ART.includes(id)){
+  return `<img class="hmi-art art-cutout ${escapeAttr(className)}" data-art="badge-${id}" src="hmi-assets/badges/badge-${id}.png" width="432" height="432" alt="${escapeAttr(label)}" decoding="async">`;
+ }
  if(crops['badge-'+id])return art('badge-'+id,className,label);
  const face=badgeFace(id);if(!face)throw new RangeError(`Unknown badge artwork: ${id}`);
  return `<span class="badge-art ${escapeAttr(className)}" data-art="badge-${escapeAttr(id)}"${label?` role="img" aria-label="${escapeAttr(label)}"`:' aria-hidden="true"'}><img src="${BADGE_FRAME}" width="176" height="176" alt="" decoding="async"><b>${escapeAttr(face[0])}</b>${face[1]?`<small>${escapeAttr(face[1])}</small>`:''}</span>`;
