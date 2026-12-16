@@ -20,7 +20,7 @@ globalThis.window={addEventListener:(type,fn)=>windowListeners[type]=fn};
 globalThis.location={search:'?android=1&mock=1'};
 node('#manual').elements=Object.fromEntries(['gear','ignition','odometerKm','rangeRemainingKm','outsideTempC','tripDistanceKm','tripTimeMin','uxRestricted'].map(k=>[k,{value:''}]));
 let formValues={};globalThis.FormData=class{get(k){return formValues[k];}};
-const saved={...initial(),onboardingComplete:true,hat:'scarf',badges:['first'],vehicleSnapshot:{...baseline(),odometerKm:10025}};
+const saved={...initial(),onboardingComplete:true,hat:'scarf',outfit:{head:null,neck:'scarf',brooch:null},badges:['first'],vehicleSnapshot:{...baseline(),odometerKm:10025}};
 const storage=new Map([['bungbung-v1',JSON.stringify(saved)]]);
 globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
 await import('../dist/js/hmi-app.js');
@@ -243,6 +243,29 @@ assert.match(node('#data-source').textContent,/모의 차량 데이터/);
 assert.equal(storage.get('bungbung-v1'),recordBefore,'recording must preserve the original save');
 node('#demo-return').onclick();
 console.log('PASS recording rehearsal: welcome, departure, stop, low fuel, recovery, growth, summary, return');
+
+// Exercise three independently saved slots through the parked UI, not only domain functions.
+globalThis.location.search='?android=1&mock=1';
+storage.set('bungbung-v1',JSON.stringify({...initial(),onboardingComplete:true,badges:['time'],vehicleSnapshot:baseline()}));
+await import('../dist/js/hmi-app.js?outfit-rehearsal');
+const choose=id=>node('#screen-body').listeners.click({target:{closest:()=>({dataset:{item:id},isConnected:true})}});
+pageClick('closet');
+for(const part of ['headphones','scarf','flower']){choose(part);click('apply');}
+const current=()=>JSON.parse(storage.get('bungbung-v1'));
+assert.deepEqual(current().outfit,{head:'headphones',neck:'scarf',brooch:'flower'});
+assert.match(node('#outfit-summary').textContent,/착용 설정 · 헤드폰 · 머플러 · 꽃 브로치/);
+assert.match(markup(),/합성 미리보기는 준비 중이에요/);
+assert.doesNotMatch(markup(),/toto-outfit-stack/);
+const mounted=current();
+choose('star');click('apply');assert.deepEqual(current(),mounted,'unearned items never change the outfit');
+choose('scarf');click('apply');
+assert.deepEqual(current().outfit,{head:'headphones',neck:null,brooch:'flower'});
+await import('../dist/js/hmi-app.js?outfit-reopen');
+pageClick('closet');
+assert.match(markup(),/착용 설정 · 헤드폰 · 꽃 브로치/);
+assert.doesNotMatch(markup(),/착용 설정 · 헤드폰 · 머플러/);
+assert.deepEqual(current().badges,['time']);
+console.log('PASS real HMI: group slots, prevent unowned, remove one, reopen, untouched badge and legacy image');
 
 // Read/write failures used to crash before the first render through bootstrap code.
 globalThis.localStorage={getItem(){throw Error('denied')},setItem(){throw Error('denied')}};

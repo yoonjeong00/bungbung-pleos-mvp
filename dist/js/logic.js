@@ -1,5 +1,6 @@
-import {cleanPetName} from './onboarding.js?v=20261216-badges';
-import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261216-badges';
+import {emptyOutfit,readOutfit} from './outfit.js?v=20261216-outfit';
+import {cleanPetName} from './onboarding.js?v=20261216-outfit';
+import {FUEL_THRESHOLDS,originOf} from './vehicle.js?v=20261216-outfit';
 // TEAM 2: pure state and persistence boundary. Demo thresholds, not diagnostic rules.
 export const stages=[{name:'알',km:0},{name:'아기',km:0},{name:'어린이',km:300},{name:'청소년',km:2000},{name:'어른',km:6000}];
 // Highest stage number comes from the list length (0 = 알 ... 4 = 어른). Keep only stages in `stages`.
@@ -16,7 +17,7 @@ export function stageForDistance(km){
 // realBaseOdo = first valid real ODO after the first meeting (0 km is valid); realCarryKm = distance already earned then.
 // Reward records (rewards-2, 2026-12): metAt/metAtEstimated (first meeting), stageReachedAt {stage: ms},
 // rideDayCount (cumulative ride days, never a streak), lastRideDay 'YYYY-MM-DD' (KST), weeklyStickers, lastStickerWeek (KST Monday).
-export const initial=()=>({petName:'토토',onboardingComplete:false,metAt:null,metAtEstimated:false,stageReachedAt:{},rideDayCount:0,lastRideDay:null,weeklyStickers:0,lastStickerWeek:null,baseOdo:10000,realBaseOdo:null,realCarryKm:0,hat:'none',badges:[],badgeEarnedAt:{},newBadges:[],items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
+export const initial=()=>({petName:'토토',onboardingComplete:false,metAt:null,metAtEstimated:false,stageReachedAt:{},rideDayCount:0,lastRideDay:null,weeklyStickers:0,lastStickerWeek:null,baseOdo:10000,realBaseOdo:null,realCarryKm:0,hat:'none',outfit:emptyOutfit(),badges:[],badgeEarnedAt:{},newBadges:[],items:['headphones','cap','scarf'],ackStage:1,pendingGrowthStage:1,maxDistanceKm:0,queuedEvents:[],activeEvent:null,activeEventData:null,lowRangeKm:null,refuelDetails:null,vehicleSnapshot:null});
 const limits={odometerKm:[0,999999],tripDistanceKm:[0,2000],tripTimeMin:[0,1440],rangeRemainingKm:[0,1500],outsideTempC:[-40,60]};
 // How long a real (bridge) value stays valid without a new successful read (VEHICLE_BRIDGE_CONTRACT.md 0장).
 // Java re-reads safety signals every 5 s and ODO every 15 s.
@@ -83,13 +84,14 @@ export const BADGE_ITEMS=Object.freeze({meal:'bowl',cold:'knit',time:'flower',ni
 const badgeIds=['first','meal','grow',...DAY_BADGES.map(x=>x[1]),...DISTANCE_BADGES.map(x=>x[1]),'cold','hot','rain','night'];
 // Allowed items (load drops anything else). knit = cold day, flower = day 30, star = night drive (2026-12).
 const itemIds=['headphones','cap','scarf','flower','bowl','star','knit'];
-// Wearable items saved as `hat` (headphones is stored as 'none').
+// Legacy display alias only. Actual independent selections are stored in outfit.
 const hatIds=['none','cap','flower','scarf','star','knit'];
 const validRange=n=>Number.isFinite(n)&&n>=0&&n<=1500;
 export function load(){
  try {
   const r=JSON.parse(localStorage.getItem('bungbung-v1')||'{}'),s=initial();
   const badges=Array.isArray(r.badges)?[...new Set(r.badges.filter(x=>badgeIds.includes(x)))]:s.badges;
+  const items=[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...badges.map(id=>BADGE_ITEMS[id]).filter(Boolean)])];
   // Badges not shown yet (new 2026-12, rewards-3): owned, announced kinds only, once each. The 'badge' card follows them.
   const newBadges=Array.isArray(r.newBadges)?[...new Set(r.newBadges.filter(x=>badges.includes(x)&&ANNOUNCED_BADGES.includes(x)))]:[];
   const activeEvent=eventTypes.includes(r.activeEvent)&&!(r.activeEvent==='badge'&&!newBadges.length)?r.activeEvent:null;
@@ -135,9 +137,9 @@ export function load(){
    // The carried distance can never exceed what the save had actually earned.
    realBaseOdo:validOdo(r.realBaseOdo)?r.realBaseOdo:null,
    realCarryKm:validOdo(r.realBaseOdo)&&Number.isFinite(r.realCarryKm)&&r.realCarryKm>=0?Math.min(r.realCarryKm,Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0)):0,
-   hat:hatIds.includes(r.hat)?r.hat:'none',badges,
+   hat:hatIds.includes(r.hat)?r.hat:'none',outfit:readOutfit(r.outfit,r.hat,items),badges,
    badgeEarnedAt,newBadges,
-   items:[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...badges.map(id=>BADGE_ITEMS[id]).filter(Boolean)])],
+   items,
    ackStage,pendingGrowthStage,
    maxDistanceKm:Math.max(0,Number.isFinite(r.maxDistanceKm)?r.maxDistanceKm:0),
    queuedEvents,

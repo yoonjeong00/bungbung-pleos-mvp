@@ -1,5 +1,5 @@
-import {originOf} from './vehicle.js?v=20261216-badges';
-import {signalValid} from './logic.js?v=20261216-badges';
+import {originOf} from './vehicle.js?v=20261216-outfit';
+import {signalValid} from './logic.js?v=20261216-outfit';
 
 // Presentation only. The existing state machine alone creates and acknowledges growth.
 export function canPlayChildMotion({vehicle:v,derived:d,state:s,visible,foreground,live,preview,reduced},now=Date.now()){

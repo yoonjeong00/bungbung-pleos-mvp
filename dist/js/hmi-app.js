@@ -1,15 +1,17 @@
-import {installRecording} from './recording.js?v=20261216-badges';
-import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261216-badges';
-import {DemoSession} from './demo-session.js?v=20261216-badges';
-import {PresentationController} from './presentation.js?v=20261216-badges';
-import {art as artwork,badgeArt,isBadgeArtReview} from './hmi-art.js?v=20261216-badges';
-import {icon} from './hmi-icons.js?v=20261216-badges';
-import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261216-badges';
-import {derive,initial,load,save,stages,readValue,signalValid,DAY_BADGES,DISTANCE_BADGES,BADGE_ITEMS} from './logic.js?v=20261216-badges';
-import {advance,takeEvent,completeEvent,enqueue,stickerCount} from './state-machine.js?v=20261216-badges';
-import {createLiveConnector} from './vehicle-live.js?v=20261216-badges';
-import {canPlayChildMotion,canPlayHatchMotion,ChildGrowthPlayback} from './growth-event-motion.js?v=20261216-badges';
-import {CHILD_GROWTH_ART,HATCH_ART,childGrowthScene,hatchMotionScene} from './growth-motion-art.js?v=20261216-badges';
+import {outfitHas,preferredOutfitItem,toggleOutfit} from './outfit.js?v=20261216-outfit';
+import {outfitPreview} from './outfit-art.js?v=20261216-outfit';
+import {installRecording} from './recording.js?v=20261216-outfit';
+import {welcome,cleanPetName,escapeHtml,petParticle} from './onboarding.js?v=20261216-outfit';
+import {DemoSession} from './demo-session.js?v=20261216-outfit';
+import {PresentationController} from './presentation.js?v=20261216-outfit';
+import {art as artwork,badgeArt,isBadgeArtReview} from './hmi-art.js?v=20261216-outfit';
+import {icon} from './hmi-icons.js?v=20261216-outfit';
+import {VehicleProvider,ScenarioPlayer,scenes,baseline,FUEL_THRESHOLDS,TEMP_THRESHOLDS,usesMockData,originOf} from './vehicle.js?v=20261216-outfit';
+import {derive,initial,load,save,stages,readValue,signalValid,DAY_BADGES,DISTANCE_BADGES,BADGE_ITEMS} from './logic.js?v=20261216-outfit';
+import {advance,takeEvent,completeEvent,enqueue,stickerCount} from './state-machine.js?v=20261216-outfit';
+import {createLiveConnector} from './vehicle-live.js?v=20261216-outfit';
+import {canPlayChildMotion,canPlayHatchMotion,ChildGrowthPlayback} from './growth-event-motion.js?v=20261216-outfit';
+import {CHILD_GROWTH_ART,HATCH_ART,childGrowthScene,hatchMotionScene} from './growth-motion-art.js?v=20261216-outfit';
 const art=(n,c='')=>artwork(n,`art ${c}`),$=s=>document.querySelector(s),fmt=n=>n===null?'—':Math.round(n).toLocaleString('ko-KR');
 let adbSimulation=false;
 const recordingMode=new URLSearchParams(location.search).get('record')==='1';
@@ -20,7 +22,7 @@ const isLive=()=>liveCapable&&!session.active;
 // Entering a demo from live starts from the saved mock values (or mock defaults), never from live LOADING values.
 function enterDemo(){if(isLive())provider.set({...baseline(),...(s.vehicleSnapshot||{odometerKm:s.baseOdo,tripDistanceKm:0,tripTimeMin:0})},false);session.enter(s);}
 const session=new DemoSession({load,save});
-let s=session.leave(),page='home',selectedBadge='meal',category='소품',pending=s.hat==='none'?'headphones':s.hat,previewEvent=null,demoSpeedKmH=null,refuelUntil=0,refuelTimer=null;
+let s=session.leave(),page='home',selectedBadge='meal',category='소품',pending=preferredOutfitItem(s),previewEvent=null,demoSpeedKmH=null,refuelUntil=0,refuelTimer=null;
 const provider=new VehicleProvider(liveCapable?null:s.vehicleSnapshot||{...baseline(),odometerKm:s.baseOdo,tripDistanceKm:0,tripTimeMin:0});if(liveCapable)provider.startLive(false);let v=provider.value,d=derive(v,s);if(!s.onboardingComplete)enqueue(s,'birth');takeEvent(s,d);
 const motion=new PresentationController({onChange(active){
  document.querySelectorAll('.room-stage .bubble').forEach(node=>node.remove());
@@ -139,7 +141,7 @@ function heading(title,sub='',back=false,extra=''){return `<div class="page-head
 const visibleStage=()=>s.ackStage||1;
 const parkedIcon=(name,cls='parked-card-icon')=>`<img class="${cls}" src="hmi-assets/parked-ui/${name}.png" width="108" height="108" alt="" decoding="async">`;
 function home(){
- const selected=items.find(([id])=>id===(s.hat==='none'?'headphones':s.hat)&&s.items.includes(id));
+ const selected=outfitNames();
  const owned=items.filter(([id])=>s.items.includes(id)).length;
  const tripKm=readValue(v,'tripDistanceKm'),tripMin=readValue(v,'tripTimeMin');
  const trip=(tripKm>0||tripMin>0)?[tripKm===null?'':fmt(tripKm)+' km',tripMin===null?'':fmt(tripMin)+'분'].filter(Boolean).join(' · '):'오늘 주행 기록이 아직 없어요';
@@ -163,7 +165,7 @@ function home(){
   <aside class="home-side" aria-label="토토와 함께">
    <h2>토토와 함께</h2>
    <button class="parked-link surface" data-action="summary"><span class="parked-link-head"><span class="parked-icon-tile">${parkedIcon('route')}</span><strong>오늘의 주행</strong>${icon('right','chev')}</span><span class="parked-link-meta">${trip}</span></button>
-   <button class="parked-link surface" data-page="closet"><span class="parked-link-head"><span class="parked-icon-tile">${parkedIcon('closet')}</span><strong>토토의 옷장</strong>${icon('right','chev')}</span><span class="parked-link-meta">보유 소품 ${owned}개<br>${selected?'선택한 소품: '+selected[1]:'아직 선택한 소품이 없어요'}</span></button>
+   <button class="parked-link surface" data-page="closet"><span class="parked-link-head"><span class="parked-icon-tile">${parkedIcon('closet')}</span><strong>토토의 옷장</strong>${icon('right','chev')}</span><span class="parked-link-meta">보유 소품 ${owned}개<br>${selected?'선택한 소품: '+selected:'아직 선택한 소품이 없어요'}</span></button>
   </aside>
  </div>${tabs()}</div>`;
 }
@@ -188,6 +190,10 @@ function badgePage(){
  const detail=canSeeBadgeArt(b[0])?bart(b[0]):badgeLock();
  return `${heading('배지 도감',subtitle,true,`<span class="count">획득한 배지 <b>${total} / ${badges.length}</b></span>`)}<div class="page-content badge-layout"><div class="badge-grid">${cards}</div><div class="badge-detail surface">${detail}<h2>${b[1]}</h2><p>${owned?b[2]:badgeGoal[b[0]]}</p><span class="status-pill ${owned?'':'preview'}">${icon(owned?'check':'lock')}${owned?'획득 완료'+(earnedDate(b[0])?' · '+earnedDate(b[0]):''):'아직 잠겨 있어요'}</span>${art('stage'+visibleStage(),'detail-pet')}</div></div>${tabs()}`;
 }
+function outfitNames(){return items.filter(([id])=>outfitHas(s.outfit,id,s.items)).map(([,name])=>name).join(' · ')}
+function outfitButtonLabel(){
+ return !s.items.includes(pending)?'아직 잠겨 있어요':outfitHas(s.outfit,pending,s.items)?'이 파츠 벗기기':'착용 설정 저장';
+}
 function updateItemSelection(){
  const owned=s.items.includes(pending),item=items.find(([id])=>id===pending);
  $('.fitting-name').textContent=`${owned?'선택한 소품':'잠긴 소품'} · ${item[1]}`;
@@ -197,9 +203,23 @@ function updateItemSelection(){
   const mark=card.querySelector('.item-state');
   if(mark)mark.innerHTML=card.dataset.item===pending?icon('check'):s.items.includes(card.dataset.item)?'':icon('lock');
  });
- const apply=$('.wardrobe-right [data-action="apply"]');apply.textContent=owned?'선택 저장':'아직 잠겨 있어요';apply.disabled=!owned;
+ const apply=$('.wardrobe-right [data-action="apply"]');apply.textContent=outfitButtonLabel();apply.disabled=!owned;
 }
-function closet(){const item=items.find(x=>x[0]===pending)||items[2],owned=s.items.includes(pending);return `${heading('오늘의 토토를 꾸며요')}<div class="page-content wardrobe-layout"><div class="fitting surface"><div class="fitting-art">${art('stage'+visibleStage())}</div><div class="fitting-caption"><b>토토 기본 모습</b><small class="wardrobe-message">소품 선택은 저장돼요. 착용 미리보기는 준비 중이에요.</small><p class="fitting-name">${owned?'선택한 소품':'잠긴 소품'} · ${item[1]}</p></div></div><div class="wardrobe-right"><div class="category-tabs">${['소품','의상','방'].map(t=>`<button data-category="${t}" class="${category===t?'active':''}">${t}</button>`).join('')}</div>${category==='소품'?`<div class="item-grid">${items.map(([id,name])=>`<button data-item="${id}" aria-pressed="${pending===id}" class="item-card surface ${pending===id?'selected':''}">${art(id)}<span>${name}</span><span class="item-state">${pending===id?icon('check'):s.items.includes(id)?'':icon('lock')}</span></button>`).join('')}</div>`:`<div class="simple-event surface" style="flex:1">${category==='방'?art('wardrobe'):art('stage2')}<p>${category==='방'?'방 꾸미기':'의상 변경'} · 준비 중</p><small>현재는 기본 디자인으로 보여드려요.</small></div>`}<div class="actions">${btn('취소','cancel','secondary')}${category==='소품'?`<button class="primary" data-action="apply" ${owned?'':'disabled'}>${owned?'선택 저장':'아직 잠겨 있어요'}</button>`:''}</div></div></div>${tabs()}`}
+function applyOutfitChange(change){
+ const stage=visibleStage(),oldArt=outfitPreview(stage,s.outfit,s.items);
+ s.outfit=change.outfit;
+ s.hat=change.removed||pending==='headphones'?'none':pending;
+ const nextArt=outfitPreview(stage,s.outfit,s.items);
+ // Preserve the app and wardrobe grid to avoid replacing Pleos compositor surfaces.
+ if(oldArt!==nextArt){
+  $('.fitting-art').innerHTML=nextArt||art('stage'+stage);
+  $('.fitting-caption > b').textContent=nextArt?'토토 착용 모습':'토토 기본 모습';
+ }
+ $('#outfit-summary').textContent='착용 설정 · '+(outfitNames()||'없음');
+ updateItemSelection();
+ session.checkpoint(s);
+}
+function closet(){const item=items.find(x=>x[0]===pending)||items[2],owned=s.items.includes(pending),worn=outfitPreview(visibleStage(),s.outfit,s.items);return `${heading('오늘의 토토를 꾸며요')}<div class="page-content wardrobe-layout"><div class="fitting surface"><div class="fitting-art">${worn||art('stage'+visibleStage())}</div><div class="fitting-caption"><b>${worn?'토토 착용 모습':'토토 기본 모습'}</b><small class="wardrobe-message">${worn?'착용 설정은 내 토토에 저장돼요.':'착용 설정은 저장돼요. 합성 미리보기는 준비 중이에요.'}</small><small class="wardrobe-message" aria-live="polite" id="outfit-summary">착용 설정 · ${outfitNames()||'없음'}</small><p class="fitting-name">${owned?'선택한 소품':'잠긴 소품'} · ${item[1]}</p></div></div><div class="wardrobe-right"><div class="category-tabs">${['소품','의상','방'].map(t=>`<button data-category="${t}" class="${category===t?'active':''}">${t}</button>`).join('')}</div>${category==='소품'?`<div class="item-grid">${items.map(([id,name])=>`<button data-item="${id}" aria-pressed="${pending===id}" class="item-card surface ${pending===id?'selected':''}">${art(id)}<span>${name}</span><span class="item-state">${pending===id?icon('check'):s.items.includes(id)?'':icon('lock')}</span></button>`).join('')}</div>`:`<div class="simple-event surface" style="flex:1">${category==='방'?art('wardrobe'):art('stage2')}<p>${category==='방'?'방 꾸미기':'의상 변경'} · 준비 중</p><small>현재는 기본 디자인으로 보여드려요.</small></div>`}<div class="actions">${btn('취소','cancel','secondary')}${category==='소품'?`<button class="primary" data-action="apply" ${owned?'':'disabled'}>${outfitButtonLabel()}</button>`:''}</div></div></div>${tabs()}`}
 // Reward dates (rewards-2). Stage dates exist only from this update on; earlier stages say "날짜 기록 전".
 const dateText=at=>Number.isFinite(at)&&at>0?new Date(at).toLocaleDateString('ko-KR'):'';
 const stageDate=k=>dateText(s.stageReachedAt?.[k])||(k<=visibleStage()?'날짜 기록 전':'');
@@ -243,8 +263,8 @@ $('#system-dock').innerHTML=`<div class="climate">22° ${icon('seat')}</div><spa
 let toastTimer;function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2200)}
 function syncForm(){for(const k of ['gear','ignition','odometerKm','rangeRemainingKm','outsideTempC','tripDistanceKm','tripTimeMin','uxRestricted']){const el=$('#manual').elements[k];el.value=v[k]===null?(k==='uxRestricted'?'null':''):String(v[k])}}
 provider.subscribe(next=>{const before=originOf(v,'rangeRemainingKm')==='mock'?readValue(v,'rangeRemainingKm'):null,after=originOf(next,'rangeRemainingKm')==='mock'?readValue(next,'rangeRemainingKm'):null;if(before!==null&&after!==null&&after-before>=FUEL_THRESHOLDS.refuelJumpKm)markRefuel();v=next;d=advance(s,d,v,{records:!session.active});if(!d.parked)previewEvent=null;render(true)});
-$('#screen-body').addEventListener('click',e=>{const el=e.target.closest('button');if(!el||growthOverlay||!d.parked||document.hidden||el.isConnected===false||el.disabled)return;if(el.dataset.page){if(page===el.dataset.page)return;page=el.dataset.page;pending=s.hat==='none'?'headphones':s.hat;render();return}if(el.dataset.badge){selectedBadge=el.dataset.badge;page='badges';render();return}if(el.dataset.stage){toast(`${stages[+el.dataset.stage].name} · ${+el.dataset.stage<=visibleStage()?'성장 기록':'함께 '+fmt(stages[+el.dataset.stage].km)+' km를 달리면 만나요'}`);return}if(el.dataset.category){if(category===el.dataset.category)return;category=el.dataset.category;render();return}if(el.dataset.item){if(pending===el.dataset.item)return;pending=el.dataset.item;updateItemSelection();return}switch(el.dataset.action){case'rename':previewEvent='birth';break;case'welcome-start':{const input=$('#pet-name');if(!input)return;s.petName=cleanPetName(input.value);s.onboardingComplete=true;const renaming=Boolean(previewEvent);if(previewEvent)previewEvent=null;else if(s.activeEvent==='birth')completeEvent(s,d);if(!renaming&&!Number.isFinite(s.metAt)){const at=Date.now();s.metAt=at;s.metAtEstimated=false;(s.stageReachedAt??={})[1]=at;}if(isLive())d=advance(s,d,v,{records:!session.active});page='home';break;}case'pet':motion.start('joy',{duration:1600,payload:{text:petLine()}});return;case'closet':page='closet';pending=s.hat==='none'?'headphones':s.hat;category='소품';break;case'home':page='home';previewEvent=null;break;case'back':if(previewEvent)previewEvent=null;else if(s.activeEvent)completeEvent(s,d);page=page==='badges'?'growth':'home';break;case'summary':previewEvent='summary';break;case'summary-range':previewEvent=null;page='range';break;case'cancel':pending=s.hat==='none'?'headphones':s.hat;page='home';break;case'apply':if(category!=='소품'){toast('현재 기본 제공 디자인을 사용 중이에요.');return}if(!s.items.includes(pending)){toast('아직 잠긴 소품이에요. 미리보기만 가능해요.');return}s.hat=pending==='headphones'?'none':pending;session.checkpoint(s);toast('소품 선택을 저장했어요. 착용 이미지는 예시예요.');return;case'confirm':if(previewEvent)previewEvent=null;else completeEvent(s,d);page='home';break}render()});
-function fixture(view){enterDemo();player.reset();const driveViews={rain:{wiperState:'LOW'},tire:{tireWarning:true},yellow:{safetyWarnings:[{id:'washer',level:'yellow',label:'워셔액 부족'}]},red:{safetyWarnings:[{id:'brake',level:'red',label:'브레이크 경고'}]},hungry:{rangeRemainingKm:49},refuel:{rangeRemainingKm:620},cold:{outsideTempC:1},hot:{outsideTempC:33},night:{headlightOn:true}};markRefuel(view==='refuel');demoSpeedKmH=view in driveViews?48:0;s={...initial(),ackStage:3,maxDistanceKm:2180,hat:'cap',badges:['first','meal','grow'],items:['headphones','cap','scarf','bowl'],...(view==='sticker'?{weeklyStickers:5,rideDayCount:23}:{}),...(view==='newbadge'?{badges:['first','meal','grow','days100','km1000','rain','night'],items:['headphones','cap','scarf','bowl','star'],newBadges:['days100','km1000','rain','night']}:view==='badges'?{badges:['first','meal','grow','time','km1000','rain'],items:['headphones','cap','scarf','bowl','flower']}:{})};v={...baseline(),odometerKm:12180,gear:view in driveViews?'D':'P',rangeRemainingKm:view==='recovery'?620:420,...(driveViews[view]||{})};provider.set(v,false);v=provider.value;d=advance(s,null,v,{detect:false});page=['home','growth','badges','closet'].includes(view)?view:'home';pending='cap';category='소품';previewEvent=view==='newbadge'?'badge':['recovery','summary','sticker'].includes(view)?view:null;render()}
+$('#screen-body').addEventListener('click',e=>{const el=e.target.closest('button');if(!el||growthOverlay||!d.parked||document.hidden||el.isConnected===false||el.disabled)return;if(el.dataset.page){if(page===el.dataset.page)return;page=el.dataset.page;pending=preferredOutfitItem(s);render();return}if(el.dataset.badge){selectedBadge=el.dataset.badge;page='badges';render();return}if(el.dataset.stage){toast(`${stages[+el.dataset.stage].name} · ${+el.dataset.stage<=visibleStage()?'성장 기록':'함께 '+fmt(stages[+el.dataset.stage].km)+' km를 달리면 만나요'}`);return}if(el.dataset.category){if(category===el.dataset.category)return;category=el.dataset.category;render();return}if(el.dataset.item){if(pending===el.dataset.item)return;pending=el.dataset.item;updateItemSelection();return}switch(el.dataset.action){case'rename':previewEvent='birth';break;case'welcome-start':{const input=$('#pet-name');if(!input)return;s.petName=cleanPetName(input.value);s.onboardingComplete=true;const renaming=Boolean(previewEvent);if(previewEvent)previewEvent=null;else if(s.activeEvent==='birth')completeEvent(s,d);if(!renaming&&!Number.isFinite(s.metAt)){const at=Date.now();s.metAt=at;s.metAtEstimated=false;(s.stageReachedAt??={})[1]=at;}if(isLive())d=advance(s,d,v,{records:!session.active});page='home';break;}case'pet':motion.start('joy',{duration:1600,payload:{text:petLine()}});return;case'closet':page='closet';pending=preferredOutfitItem(s);category='소품';break;case'home':page='home';previewEvent=null;break;case'back':if(previewEvent)previewEvent=null;else if(s.activeEvent)completeEvent(s,d);page=page==='badges'?'growth':'home';break;case'summary':previewEvent='summary';break;case'summary-range':previewEvent=null;page='range';break;case'cancel':pending=preferredOutfitItem(s);page='home';break;case'apply':if(category!=='소품'){toast('현재 기본 제공 디자인을 사용 중이에요.');return}if(!s.items.includes(pending)){toast('아직 잠긴 소품이에요. 미리보기만 가능해요.');return}const change=toggleOutfit(s.outfit,pending,s.items);if(!change)return;applyOutfitChange(change);toast(change.removed?'이 파츠를 벗겼어요.':'착용 설정을 저장했어요.');return;case'confirm':if(previewEvent)previewEvent=null;else completeEvent(s,d);page='home';break}render()});
+function fixture(view){enterDemo();player.reset();const driveViews={rain:{wiperState:'LOW'},tire:{tireWarning:true},yellow:{safetyWarnings:[{id:'washer',level:'yellow',label:'워셔액 부족'}]},red:{safetyWarnings:[{id:'brake',level:'red',label:'브레이크 경고'}]},hungry:{rangeRemainingKm:49},refuel:{rangeRemainingKm:620},cold:{outsideTempC:1},hot:{outsideTempC:33},night:{headlightOn:true}};markRefuel(view==='refuel');demoSpeedKmH=view in driveViews?48:0;s={...initial(),ackStage:3,maxDistanceKm:2180,hat:'cap',outfit:{head:'cap',neck:null,brooch:null},badges:['first','meal','grow'],items:['headphones','cap','scarf','bowl'],...(view==='sticker'?{weeklyStickers:5,rideDayCount:23}:{}),...(view==='newbadge'?{badges:['first','meal','grow','days100','km1000','rain','night'],items:['headphones','cap','scarf','bowl','star'],newBadges:['days100','km1000','rain','night']}:view==='badges'?{badges:['first','meal','grow','time','km1000','rain'],items:['headphones','cap','scarf','bowl','flower']}:{})};v={...baseline(),odometerKm:12180,gear:view in driveViews?'D':'P',rangeRemainingKm:view==='recovery'?620:420,...(driveViews[view]||{})};provider.set(v,false);v=provider.value;d=advance(s,null,v,{detect:false});page=['home','growth','badges','closet'].includes(view)?view:'home';pending='cap';category='소품';previewEvent=view==='newbadge'?'badge':['recovery','summary','sticker'].includes(view)?view:null;render()}
 function runScene(i,{continuous=false}={}){
  enterDemo();demoSpeedKmH=[1,2,5].includes(i)?48:0;
  // In the demo player only, moving to the next scene acknowledges its visible card.
@@ -255,7 +275,7 @@ function runScene(i,{continuous=false}={}){
   s=initial();provider.set({...baseline(),odometerKm:10000,rangeRemainingKm:i===3?49:420},false);d=derive(provider.value,s);
  }
  const scene=scenes[i];provider.set(scene[3],false);v=provider.value;d=advance(s,d,v,{records:!session.active});
- if(scene[4])enqueue(s,scene[4]);takeEvent(s,d);pending=s.hat==='none'?'headphones':s.hat;
+ if(scene[4])enqueue(s,scene[4]);takeEvent(s,d);pending=preferredOutfitItem(s);
  $('#scenario-status').textContent=`${scene[0]} · ${scene[1]} — ${scene[2]} · 다음 장면 이동은 현재 카드 확인으로 처리됩니다`;
  document.querySelectorAll('[data-scene]').forEach(b=>b.classList.toggle('active',+b.dataset.scene===i));render();
 }
@@ -273,7 +293,7 @@ $('#demo-close').onclick=()=>{$('#demo-panel').hidden=true};
 if(recordingMode)installRecording({doc:document,runScene,preview:fixture,pause:()=>player.pause(),togglePanel:toggleDemo,fullscreen:recordingFullscreen});
 $('#play').onclick=()=>player.play();$('#pause').onclick=()=>player.pause();$('#resume').onclick=()=>player.resume();$('#step').onclick=()=>player.step();$('#reset').onclick=()=>{player.reset();fixture('home');toast('모의 시연 상태를 초기화했어요')};
 $('#manual').onsubmit=e=>{e.preventDefault();enterDemo();player.stop();demoSpeedKmH=null;const f=new FormData(e.target),patch={gear:f.get('gear'),uxRestricted:JSON.parse(f.get('uxRestricted')),ignition:f.get('ignition')};for(const k of ['odometerKm','rangeRemainingKm','outsideTempC','tripDistanceKm','tripTimeMin'])patch[k]=f.get(k)===''?null:Number(f.get(k));provider.set(patch)};
-$('#demo-return').onclick=()=>{player.reset();motion.stop('return');adbSimulation=false;s=session.leave();if(liveCapable){provider.startLive(false);live.applyRemembered();}else provider.set({...baseline(),...(s.vehicleSnapshot||{odometerKm:s.baseOdo,tripDistanceKm:0,tripTimeMin:0})},false);v=provider.value;d=derive(v,s);previewEvent=null;markRefuel(false);demoSpeedKmH=null;page='home';pending=s.hat==='none'?'headphones':s.hat;$('#scenario-status').textContent='저장된 내 토토 상태로 돌아왔어요.';document.querySelectorAll('[data-scene]').forEach(b=>b.classList.remove('active'));render()};
+$('#demo-return').onclick=()=>{player.reset();motion.stop('return');adbSimulation=false;s=session.leave();if(liveCapable){provider.startLive(false);live.applyRemembered();}else provider.set({...baseline(),...(s.vehicleSnapshot||{odometerKm:s.baseOdo,tripDistanceKm:0,tripTimeMin:0})},false);v=provider.value;d=derive(v,s);previewEvent=null;markRefuel(false);demoSpeedKmH=null;page='home';pending=preferredOutfitItem(s);$('#scenario-status').textContent='저장된 내 토토 상태로 돌아왔어요.';document.querySelectorAll('[data-scene]').forEach(b=>b.classList.remove('active'));render()};
 // Debug Android intent injection. This is simulation, never SDK telemetry.
 window.addEventListener('bungbung-simulation',event=>{
  if(!new URLSearchParams(location.search).has('android'))return;

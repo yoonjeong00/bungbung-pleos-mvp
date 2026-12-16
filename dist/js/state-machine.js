@@ -1,5 +1,5 @@
-import {derive,readValue,signalValid,validOdo,ODO_JUMP_LIMIT_KM,kstDay,kstWeekStart,dayNumber,DAY_BADGES,DISTANCE_BADGES,ANNOUNCED_BADGES,BADGE_ITEMS} from './logic.js?v=20261216-badges';
-import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261216-badges';
+import {derive,readValue,signalValid,validOdo,ODO_JUMP_LIMIT_KM,kstDay,kstWeekStart,dayNumber,DAY_BADGES,DISTANCE_BADGES,ANNOUNCED_BADGES,BADGE_ITEMS} from './logic.js?v=20261216-outfit';
+import {FUEL_THRESHOLDS,TEMP_THRESHOLDS,vehicleKeys,originOf} from './vehicle.js?v=20261216-outfit';
 // Spec 13.1 (2026-11-25): real vehicle values are never saved. The saved snapshot is the previous snapshot
 // with only the mock items overwritten; `origin` itself is never saved, so the format stays the same.
 function snapshotForSave(previous,vehicle){
