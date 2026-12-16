@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
  @Override protected void onPause(){resumedForMotion=false;publishMotionForeground();super.onPause();}
 
  private boolean softwareRendering=false;
+ private boolean simplifyEffects=false;
  private JSONObject pendingSimulation;
  private void acceptSimulation(Intent intent){
   if(!BuildConfig.DEBUG || intent==null || !"com.hipnote.bungbung.SIMULATE".equals(intent.getAction()))return;
@@ -66,16 +67,21 @@ public class MainActivity extends Activity {
   acceptSimulation(getIntent());
   WebViewAssetLoader loader = new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
   web = new WebView(this);
-  // Opt-in diagnostic workaround for emulator GPU texture corruption.
-  // Persist only in debug builds; production keeps normal rendering.
+  // Known Pleos x86 preview compositor corruption: choose only a software WebView layer.
+  // Full effects simplification remains an explicit debug override; production is unchanged.
   if(BuildConfig.DEBUG){
    android.content.SharedPreferences prefs=getSharedPreferences("render-debug",MODE_PRIVATE);
    if(getIntent().hasExtra("software_rendering")){
     prefs.edit().putBoolean("software",getIntent().getBooleanExtra("software_rendering",false)).apply();
    }
-   softwareRendering=prefs.getBoolean("software",false);
+   Boolean explicit=prefs.contains("software")?prefs.getBoolean("software",false):null;
+   softwareRendering=RenderPolicy.useSoftware(BuildConfig.DEBUG,
+     getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE),
+     android.os.Build.HARDWARE,android.os.Build.PRODUCT,android.os.Build.DEVICE,explicit);
+   // The default prescription must preserve masks, shadows and real motion.
+   simplifyEffects=Boolean.TRUE.equals(explicit);
    if(softwareRendering)web.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE,null);
-   android.util.Log.i("BungbungRender","통합 검수 · SDK / software="+softwareRendering);
+   android.util.Log.i("BungbungRender","통합 검수 · SDK / software="+softwareRendering+" / simplifyEffects="+simplifyEffects);
   }
   web.setBackgroundColor(android.graphics.Color.rgb(240,242,250));
   web.getSettings().setJavaScriptEnabled(true);
@@ -92,7 +98,7 @@ public class MainActivity extends Activity {
     if(view==web && launchUrl.equals(url) && launchUrl.equals(view.getUrl())){pageReady=true;
      publishMotionForeground();
      if(BuildConfig.DEBUG){
-      web.evaluateJavascript("document.body.classList.toggle('render-compat',"+softwareRendering+");var badge=document.getElementById('render-build')||document.createElement('span');badge.id='render-build';badge.textContent='통합 검수 · "+BuildConfig.BUILD_REVISION+" · SDK · "+(softwareRendering?"호환 렌더링":"기본 렌더링")+"';document.querySelector('.app-demo-bar').appendChild(badge);",null);
+      web.evaluateJavascript("document.body.classList.toggle('render-compat',"+simplifyEffects+");var badge=document.getElementById('render-build')||document.createElement('span');badge.id='render-build';badge.textContent='통합 검수 · "+BuildConfig.BUILD_REVISION+" · SDK · "+(softwareRendering?"호환 렌더링":"기본 렌더링")+"';document.querySelector('.app-demo-bar').appendChild(badge);",null);
      }
      sendVehiclePackets(null);
      deliverSimulation();}
