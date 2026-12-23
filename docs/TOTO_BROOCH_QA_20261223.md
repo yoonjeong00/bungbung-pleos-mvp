@@ -13,6 +13,12 @@
 1. `node tests/outfit-brooch-review.mjs`: 헤드폰 크기/레이어, 꽃→별 교체, 개별 해제, 잠금, 저장키 격리, 미승인 성장 단계 fallback.
 2. 모든 `tests/*.mjs`를 실행합니다.
 3. 실제 화면 브라우저: 별도 터미널에서 `python3 -m http.server 8765 --directory dist`. Playwright + Chromium이 있을 때 `python3 scripts/qa-brooch-browser.py --screenshots /tmp/toto-qa`. 테스트는 모의 P/D이며 실차 인증이 아닙니다. 직접 확인 URL: http://127.0.0.1:8765/?android=1&mock=1&flowerReview=1
-4. Mac Pleos에서 검수용 패키지로 설치한 후 주차 화면의 꽃+헤드폰 → 별+헤드폰 → 재실행 → 별 제거 → 별만 착용 → 실제 D/제한 시 꾸미기 숨김을 검수합니다. 정상 앱과 설치·저장 분리 확인. 기존 앱을 삭제하거나 저장 데이터를 초기화하지 않습니다.
+4. Mac Pleos에서 검수용 패키지로 설치한 후 주차 화면의 꽃+헤드폰 → 별+헤드폰 → 재실행 → 별 제거 → 별만 착용 → 모의 D/제한 시 꾸미기 숨김을 검수합니다. 실제 OEM 제한 신호는 별도의 비모의 정차 환경에서 확인합니다. 정상 앱과 설치·저장 분리 확인. 기존 앱을 삭제하거나 저장 데이터를 초기화하지 않습니다.
 
 12/23 클라우드: Node 테스트 통과. 실제 Chromium이 설치되지 않았고 다운로드가 차단되어 UI 자동화는 미실행. Mac 오프라인, Pleos 설치/터치/캡처/실차 신호 및 APK 새 빌드는 미검수. 최종 착용 시트 승인/실서비스 준비 완료가 아닙니다.
+
+## 12/23 오후 Mac 검수 기록
+- 검수 브랜치의 소스 커밋 `330d34bcfb317c4980885524627050e49eab4370`으로 별도 체크아웃. `node tests/outfit-brooch-review.mjs` 통과. 기존 클라우드 전체 Node 테스트 29개 통과 기록과 구분합니다.
+- `:app:assembleDebug --offline --no-daemon --max-workers=2 -PbuildRevision=330d34bcfb31` 성공. 앱 ID `com.hipnote.bungbung.flowerqa`로 빌드. APK 바이너리는 저장소에 올리지 않았습니다.
+- Pleos가 부팅 중 연결을 잃어 APK 설치 성공, 실제 터치, 재실행 저장 확인 및 캡처는 미검증. 다음 연결 시 기존 APK가 온전하면 재빌드 없이 앱 ID를 확인하고 별도 설치합니다.
+- 새 캐릭터 모션 원본은 이 빌드에 포함되지 않았습니다. 원본 수신 후 공통 캔버스, 투명 배경, 몸체/파츠 분리 여부 및 프레임별 머리·턱받이 위치를 확인한 뒤 한 개의 주차 대기 모션부터 검수합니다. 기존 Fit4와 정상 앱 저장 데이터, 운영 브랜치 및 차량 데이터 로직은 유지합니다.
