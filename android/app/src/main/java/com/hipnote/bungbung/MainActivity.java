@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
   web.getSettings().setAllowContentAccess(false);
   final boolean showQaUi = BuildConfig.DEBUG && getIntent().getBooleanExtra("show_qa_ui", false);
   // Dispatch vehicle and lifecycle events only to the exact page selected for this launch.
-  launchUrl = PAGE
+  launchUrl = PAGE + (BuildConfig.DEBUG ? "&mock=1&flowerReview=1" : "")
     + (showQaUi ? "&qa=1" : "");
   web.setWebViewClient(new WebViewClientCompat(){
    @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){pageReady=false;}

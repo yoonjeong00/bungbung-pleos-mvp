@@ -86,10 +86,11 @@ const badgeIds=['first','meal','grow',...DAY_BADGES.map(x=>x[1]),...DISTANCE_BAD
 const itemIds=['headphones','cap','scarf','flower','bowl','star','knit'];
 // Legacy display alias only. Actual independent selections are stored in outfit.
 const hatIds=['none','cap','flower','scarf','star','knit'];
+const saveKey=new URLSearchParams(globalThis.location?.search).get('flowerReview')==='1'?'bungbung-flower-qa-v1':'bungbung-v1';
 const validRange=n=>Number.isFinite(n)&&n>=0&&n<=1500;
 export function load(){
  try {
-  const r=JSON.parse(localStorage.getItem('bungbung-v1')||'{}'),s=initial();
+  const r=JSON.parse(localStorage.getItem(saveKey)||'{}'),s=initial();
   const badges=Array.isArray(r.badges)?[...new Set(r.badges.filter(x=>badgeIds.includes(x)))]:s.badges;
   const items=[...new Set([...s.items,...(Array.isArray(r.items)?r.items.filter(x=>itemIds.includes(x)):[]),...badges.map(id=>BADGE_ITEMS[id]).filter(Boolean)])];
   // Badges not shown yet (new 2026-12, rewards-3): owned, announced kinds only, once each. The 'badge' card follows them.
@@ -149,4 +150,4 @@ export function load(){
   };
  }catch{return initial()}
 }
-export function save(s){try{localStorage.setItem('bungbung-v1',JSON.stringify(s))}catch{}}
+export function save(s){try{localStorage.setItem(saveKey,JSON.stringify(s))}catch{}}
