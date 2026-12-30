@@ -1,6 +1,6 @@
 // Render-only adapter. Inventory, growth IDs, badge rules, and saved slots are unchanged.
-import {TOTO_RIGS} from './toto-rigs-data.js?v=20261230-rig';
-import {readOutfit} from './outfit.js?v=20261230-rig';
+import {TOTO_RIGS} from './toto-rigs-data.js?v=20261230-fit';
+import {readOutfit} from './outfit.js?v=20261230-fit';
 export const RIG_STAGES=Object.freeze({1:'baby',2:'kid',3:'teen',4:'adult'});
 const LABELS=Object.freeze({1:'아기',2:'어린이',3:'청소년',4:'어른'});
 export const RIG_POSE_LABELS=Object.freeze({base:'기본',happy:'신남',hungry:'배고픔',worry:'걱정',full:'만족',sleepy:'졸림'});

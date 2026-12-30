@@ -1,11 +1,12 @@
+import {installNativeViewport} from './native-viewport.js?v=20261230-fit';
 // Apply the app shell before loading modules; report initialization failures without
 // deleting saved pets or replacing a failed initialization with a success screen.
 const params=new URLSearchParams(location.search);
 if(params.has('android')||params.has('embedded'))document.body.classList.add('embedded');
-if(params.has('android'))document.body.classList.add('android-app');
+if(params.has('android')){document.body.classList.add('android-app');installNativeViewport(window,document.documentElement);}
 if(params.get('record')==='1')document.body.classList.add('recording-mode');
 if(params.get('android')==='1'&&!params.has('mock')&&params.get('record')!=='1'&&params.get('qa')!=='1')document.body.classList.add('android-clean-shell');
-import('./hmi-app.js?v=20261230-rig').catch(error=>{
+import('./hmi-app.js?v=20261230-fit').catch(error=>{
  console.error('Bungbung initialization failed',error);
  const host=document.querySelector('#screen-body');
  if(!host)return;

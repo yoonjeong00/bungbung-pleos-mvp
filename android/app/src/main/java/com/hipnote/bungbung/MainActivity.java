@@ -1,6 +1,7 @@
 package com.hipnote.bungbung;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import org.json.JSONObject;
 import android.os.Bundle;
 import android.webkit.WebView;
@@ -32,7 +33,18 @@ public class MainActivity extends Activity {
   web.evaluateJavascript("window.__bungbungMotionForeground="+resumedForMotion+
     ";window.dispatchEvent(new Event('bungbung-motion-foreground'));",null);
  }
- @Override protected void onResume(){super.onResume();resumedForMotion=true;publishMotionForeground();}
+ // The Pleos multi-window frame may include system dock space (1350px frame,
+ // 1210dp safe configuration in the emulator). Give the web shell dimensions
+ // in one unit, then let JS convert using the actual viewport width. Fullscreen
+ // and non-automotive layouts retain their existing behavior.
+ private void publishNativeViewport(Configuration config, boolean multiWindow){
+  if(!pageReady||web==null)return;
+  final boolean active=multiWindow&&getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE);
+  web.evaluateJavascript("window.__bungbungNativeViewport="+(active?"{split:true,widthDp:"+config.screenWidthDp+",heightDp:"+config.screenHeightDp+"}":"null")+";window.dispatchEvent(new Event('bungbung-native-viewport'));",null);
+ }
+ @Override public void onConfigurationChanged(Configuration newConfig){super.onConfigurationChanged(newConfig);publishNativeViewport(newConfig,isInMultiWindowMode());}
+ @Override public void onMultiWindowModeChanged(boolean inMultiWindowMode, Configuration newConfig){super.onMultiWindowModeChanged(inMultiWindowMode,newConfig);publishNativeViewport(newConfig,inMultiWindowMode);}
+ @Override protected void onResume(){super.onResume();resumedForMotion=true;publishMotionForeground();publishNativeViewport(getResources().getConfiguration(),isInMultiWindowMode());}
  @Override protected void onPause(){resumedForMotion=false;publishMotionForeground();super.onPause();}
 
  private boolean softwareRendering=false;
@@ -97,6 +109,7 @@ public class MainActivity extends Activity {
    @Override public void onPageFinished(WebView view,String url){
     if(view==web && launchUrl.equals(url) && launchUrl.equals(view.getUrl())){pageReady=true;
      publishMotionForeground();
+     publishNativeViewport(getResources().getConfiguration(),isInMultiWindowMode());
      if(BuildConfig.DEBUG){
       web.evaluateJavascript("document.body.classList.toggle('render-compat',"+simplifyEffects+");var badge=document.getElementById('render-build')||document.createElement('span');badge.id='render-build';badge.textContent='통합 검수 · "+BuildConfig.BUILD_REVISION+" · SDK · "+(softwareRendering?"호환 렌더링":"기본 렌더링")+"';document.querySelector('.app-demo-bar').appendChild(badge);",null);
      }

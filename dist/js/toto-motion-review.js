@@ -1,5 +1,5 @@
-import {POSES} from './toto-motion-poses.js?v=20261230-rig';
-import {readOutfit} from './outfit.js?v=20261230-rig';
+import {POSES} from './toto-motion-poses.js?v=20261230-fit';
+import {readOutfit} from './outfit.js?v=20261230-fit';
 export const MOTION_REVIEW_ITEMS=Object.freeze(['headphones','cap','knit','scarf','flower','star']);
 export const MOTION_POSE_LABELS=Object.freeze({neutral:'기본',excited:'신남',hungry:'배고픔',worried:'걱정',content:'만족',sleepy:'졸림'});
 export function isMotionReview(search=''){

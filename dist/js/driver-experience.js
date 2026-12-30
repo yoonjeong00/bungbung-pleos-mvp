@@ -1,7 +1,7 @@
 // Presentation-only helper. No new saved fields, reward criteria, or vehicle inference.
-import {TEMP_THRESHOLDS} from './vehicle.js?v=20261230-rig';
-import {readValue} from './logic.js?v=20261230-rig';
-import {completeEvent,stickerCount} from './state-machine.js?v=20261230-rig';
+import {TEMP_THRESHOLDS} from './vehicle.js?v=20261230-fit';
+import {readValue} from './logic.js?v=20261230-fit';
+import {completeEvent,stickerCount} from './state-machine.js?v=20261230-fit';
 const fmt=n=>Math.round(n).toLocaleString('ko-KR');
 export function tripPresentation(v){
  const km=readValue(v,'tripDistanceKm'),minutes=readValue(v,'tripTimeMin');

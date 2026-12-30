@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {usableViewportHeight,installNativeViewport} from '../dist/js/native-viewport.js';
+const measured={split:true,widthDp:1682,heightDp:1210};
+assert.equal(usableViewportHeight(1224,982,measured),880);
+assert.equal(usableViewportHeight(1682,1350,measured),1210);
+assert.equal(usableViewportHeight(1224,880,measured),null);
+assert.equal(usableViewportHeight(1224,982,{...measured,split:false}),null);
+assert.equal(usableViewportHeight(1224,982,null),null);
+assert.equal(usableViewportHeight(1224,982,{split:true,widthDp:0,heightDp:1210}),null);
+const callbacks={},values=new Map();const root={style:{setProperty:(k,v)=>values.set(k,v),removeProperty:k=>values.delete(k)}};
+const win={innerWidth:1224,innerHeight:982,__bungbungNativeViewport:measured,addEventListener:(name,fn)=>callbacks[name]=fn};
+installNativeViewport(win,root);assert.equal(values.get('--pleos-usable-height'),'880px');
+win.__bungbungNativeViewport=null;callbacks['bungbung-native-viewport']();assert.equal(values.has('--pleos-usable-height'),false);
+win.__bungbungNativeViewport=measured;callbacks['bungbung-native-viewport']();win.innerWidth=1682;win.innerHeight=1350;callbacks.resize();assert.equal(values.get('--pleos-usable-height'),'1210px');
+console.log('PASS measured split-window metrics, resize, fullscreen/browser no-op and invalid input');
