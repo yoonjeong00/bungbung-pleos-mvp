@@ -33,3 +33,12 @@
 - Pleos 시스템 창이 1682×1350 px인 분할 화면에서 설정상의 사용 가능 크기는 1682×1210 dp였음. WebView 1224×982 CSS px에서 하단 차량 시스템 바가 저장 버튼 및 탭을 가림. 실제 WebView에 일시적으로 880 CSS px 보정하여 하단 탭과 버튼 노출 확인. 전체 화면을 강제하거나 고정 픽셀로 잘라내지 않고 automotive 다중 창의 Configuration 값을 현재 CSS 폭 비율로 환산하는 구현 추가. 일반 브라우저·전체 창은 이전 동작 유지.
 - Node 33개 파일 통과, 브라우저에서 실제 측정값 재현(1224×982 → 880), 저장/해제, 내 방→꾸미기, 전체창 복귀 시 보정 해제 검수, 별도 디버그 APK 빌드 성공. 새 자동 보정 APK의 실제 Pleos 재설치 및 전체↔분할 전환 재확인은 미완료.
 - 렌더러 tile memory warning과 시스템 패널의 지연/빈 화면은 남아 있음. 원본 159개 유지; 출시 합격/완전 해결로 표시하지 않음. 기존 검수 APK와 그래픽 보존.
+
+### 2026-12-30 15:04 KST — installed viewport APK retest
+
+- Tested APK: revision `toto-v7-viewportqa`, source commit `011fd77d508c4250b0e7e4fd9ef657341df971b9`, SHA-256 `f2928656258d26a1117d0ad30713b86f5b606896f85983f96eca9af8da0d015f`.
+- Installed successfully on Pleos Connect v2.1.0, 2560×1440, isolated debug package. Android automotive multi-window configuration reported 1682×1210 dp. Actual WebView 1224×880 CSS px; body 880, tab bottom 842.875, apply bottom 782.909. No manually injected height/style. Actual guest screenshot confirms controls above system dock, no lower clipping in tested split layout.
+- Baby knit cap/star, adult headphones/muffler/star rendered; adult changed headwear from knit to headphones; saved state retained across home → growth → wardrobe. App interactions used the isolated native WebView DevTools touch path; stage selection used QA selector. These are not physical touchscreen or on-road tests.
+- Native coordinate tap for headphone selection did not change selection; system split handle tap did not transition to full window. Full-window native transition remains unverified.
+- Chromium tile memory warning reproduced and Pleos left panel initially blank; app rendered after wait, media panel recovered, vehicle graphic not consistently drawn. Startup remains slow. Layout fix is verified for the tested split state, not a resolution of compositor or input reliability. SDK distance received 0 km; app is using mock vehicle data for this review.
+- Prior automated 33-test result remains applicable. No main merge or production release. Closed AVD gracefully without wiping data.
