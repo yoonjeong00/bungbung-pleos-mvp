@@ -1,0 +1,166 @@
+{
+ "stage": "teen",
+ "stageName": "청소년",
+ "pose": "sleepy",
+ "poseName": "졸림",
+ "canvas": {
+  "width": 584,
+  "height": 827
+ },
+ "coordinate": "캔버스 좌측 상단 기준 px. 모든 레이어를 같은 캔버스에 order 오름차순(작은 수가 아래)으로 겹침",
+ "layers": [
+  {
+   "order": 10,
+   "id": "character_body",
+   "kind": "character",
+   "src": "hmi-assets/toto/poses/teen_sleepy.png",
+   "x": 0,
+   "y": 0,
+   "width": 584,
+   "height": 827
+  },
+  {
+   "order": 21,
+   "id": "muffler_front",
+   "kind": "accessory",
+   "src": "hmi-assets/toto/accessories/muffler_front.png",
+   "x": 181,
+   "y": 443,
+   "width": 222,
+   "height": 232,
+   "item": "muffler",
+   "itemName": "머플러",
+   "slot": "neck",
+   "part": "front"
+  },
+  {
+   "order": 22,
+   "id": "flower_front",
+   "kind": "accessory",
+   "src": "hmi-assets/toto/accessories/flower_front.png",
+   "x": 299,
+   "y": 508,
+   "width": 71,
+   "height": 58,
+   "item": "flower",
+   "itemName": "꽃 브로치",
+   "slot": "chest",
+   "part": "front"
+  },
+  {
+   "order": 22,
+   "id": "star_front",
+   "kind": "accessory",
+   "src": "hmi-assets/toto/accessories/star_front.png",
+   "x": 305,
+   "y": 507,
+   "width": 61,
+   "height": 60,
+   "item": "star",
+   "itemName": "별 브로치",
+   "slot": "chest",
+   "part": "front"
+  },
+  {
+   "order": 25,
+   "id": "bowl_front",
+   "kind": "accessory",
+   "src": "hmi-assets/toto/accessories/bowl_front.png",
+   "x": 443,
+   "y": 688,
+   "width": 143,
+   "height": 118,
+   "item": "bowl",
+   "itemName": "밥그릇",
+   "slot": "floor",
+   "part": "front"
+  },
+  {
+   "order": 30,
+   "id": "character_head",
+   "kind": "character",
+   "src": "hmi-assets/toto/poses/teen_sleepy_head.png",
+   "x": 0,
+   "y": 0,
+   "width": 584,
+   "height": 827
+  },
+  {
+   "order": 40,
+   "id": "headphones_back",
+   "kind": "accessory",
+   "src": "hmi-assets/toto/accessories/headphones_back.png",
+   "x": 68,
+   "y": 149,
+   "width": 448,
+   "height": 293,
+   "item": "headphones",
+   "itemName": "헤드폰",
+   "slot": "head",
+   "part": "back"
+  },
+  {
+   "order": 50,
+   "id": "character_ears",
+   "kind": "character",
+   "src": "hmi-assets/toto/poses/teen_sleepy_ears.png",
+   "x": 0,
+   "y": 0,
+   "width": 584,
+   "height": 827
+  },
+  {
+   "order": 63,
+   "id": "beret_front",
+   "kind": "accessory",
+   "src": "hmi-assets/toto/accessories/beret_front.png",
+   "x": 133,
+   "y": 112,
+   "width": 322,
+   "height": 188,
+   "item": "beret",
+   "itemName": "베레모",
+   "slot": "head",
+   "part": "front"
+  },
+  {
+   "order": 63,
+   "id": "knit_front",
+   "kind": "accessory",
+   "src": "hmi-assets/toto/accessories/knit_front.png",
+   "x": 119,
+   "y": 100,
+   "width": 347,
+   "height": 231,
+   "item": "knit",
+   "itemName": "니트 모자",
+   "slot": "head",
+   "part": "front"
+  },
+  {
+   "order": 64,
+   "id": "headphones_front",
+   "kind": "accessory",
+   "src": "hmi-assets/toto/accessories/headphones_front.png",
+   "x": 68,
+   "y": 149,
+   "width": 448,
+   "height": 293,
+   "item": "headphones",
+   "itemName": "헤드폰",
+   "slot": "head",
+   "part": "front"
+  }
+ ],
+ "rules": [
+  "같은 slot(head·neck·chest)의 아이템은 하나만 착용",
+  "착용하지 않은 아이템의 레이어는 그리지 않음",
+  "캐릭터 레이어 3개(body·head·ears)는 항상 그림",
+  "머플러(muffler) 착용 시 캐릭터 레이어 3개를 noscarf 경로로 교체"
+ ],
+ "noscarf": {
+  "character_body": "hmi-assets/toto/poses/teen_sleepy_noscarf.png",
+  "character_head": "hmi-assets/toto/poses/teen_sleepy_noscarf_head.png",
+  "character_ears": "hmi-assets/toto/poses/teen_sleepy_noscarf_ears.png"
+ }
+}
