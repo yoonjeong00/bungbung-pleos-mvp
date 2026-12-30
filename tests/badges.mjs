@@ -184,7 +184,8 @@ await test('Native QA explicitly shows every picture without changing award stat
  assert.equal(isBadgeArtReview({origin,search:'?android=1'}),false);
  assert.equal(isBadgeArtReview({origin:'https://example.org',search:'?android=1&qa=1'}),false);
  assert.equal(isBadgeArtReview({origin,search:'?android=1&qa=1&record=1'}),false);
- const prev=globalThis.location,timer=globalThis.setInterval,Img=globalThis.Image;
+ const prev=globalThis.location,timer=globalThis.setInterval,Img=globalThis.Image,foreground=window.__bungbungMotionForeground;
+ window.__bungbungMotionForeground=true;
  globalThis.location={origin,search:'?android=1&qa=1'};
  globalThis.setInterval=()=>0;globalThis.Image=class{decode(){return Promise.resolve()}};
  try{
@@ -199,7 +200,7 @@ await test('Native QA explicitly shows every picture without changing award stat
   assert.match(html,/아직 잠겨 있어요/);
   for(const id of ALL)assert.match(html,new RegExp('badge-'+id+'\\.(?:webp|png)'));
   assert.equal(storage.get('bungbung-v1'),before);
- }finally{globalThis.location=prev;globalThis.setInterval=timer;globalThis.Image=Img}
+ }finally{globalThis.location=prev;globalThis.setInterval=timer;globalThis.Image=Img;window.__bungbungMotionForeground=foreground}
 });
 await test('New-badge card on the parked screen: up to 3 rows with rewards, the rest by count; confirm clears it and saves',async()=>{
  clock=at(2026,12,9,8);

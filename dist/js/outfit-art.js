@@ -1,4 +1,4 @@
-import {OUTFIT_SLOTS,readOutfit} from './outfit.js?v=20261216-outfit';
+import {OUTFIT_SLOTS,readOutfit} from './outfit.js?v=20261230-rig';
 
 // Add a rig only once the designer approves the neutral frame for that EXISTING stage ID.
 // Reference-sheet indices are not saved stage IDs. No provisional images are linked.

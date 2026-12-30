@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {initial,derive} from '../dist/js/logic.js';
+import {baseline,VehicleProvider} from '../dist/js/vehicle.js';
+import {enqueue,takeEvent} from '../dist/js/state-machine.js';
+import {tripPresentation,reunionRewards,confirmReunion} from '../dist/js/driver-experience.js';
+const mock=patch=>({...baseline(),...patch});
+assert.match(tripPresentation(mock({tripDistanceKm:null,tripTimeMin:null})).text,/불러오지 못/);
+assert.match(tripPresentation(mock({tripDistanceKm:0,tripTimeMin:0})).text,/기록이 없어요/);
+assert.match(tripPresentation(mock({tripDistanceKm:0,tripTimeMin:null})).text,/0 km.*미수신/);
+assert.equal(tripPresentation(mock({tripDistanceKm:30,tripTimeMin:55})).text,'30 km · 55분');
+const s={...initial(),onboardingComplete:true,maxDistanceKm:300,pendingGrowthStage:2,
+ badges:['first'],newBadges:['first'],weeklyStickers:1,rideDayCount:1};
+const parked=derive(mock({odometerKm:10300}),s);
+['sticker','growth','badge'].forEach(x=>enqueue(s,x));
+takeEvent(s,parked);
+const before=structuredClone(s);
+assert.deepEqual(reunionRewards(s,parked),{events:['sticker','growth','badge'],stickers:1,stage:2,badges:['first']});
+assert.deepEqual(s,before,'preview is nonmutating');
+assert.equal(confirmReunion(s,derive(mock({gear:'D',uxRestricted:true}),s)),false);
+assert.deepEqual(s,before);
+assert.equal(confirmReunion(s,parked),true);
+assert.equal(s.ackStage,2);assert.equal(s.activeEvent,null);assert.deepEqual(s.newBadges,[]);
+assert.equal(s.badges.filter(x=>x==='grow').length,1);
+assert.equal(confirmReunion(s,parked),false);
+const pending={...initial(),activeEvent:'sticker',queuedEvents:['recovery','badge'],newBadges:['first']};
+assert.equal(reunionRewards(pending,parked),null,'never group across recovery');
+console.log('PASS: missing vs zero vs partial; preview is pure, one confirmation, no double award, nonparked rejection, recovery boundary');
